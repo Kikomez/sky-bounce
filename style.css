@@ -139,3 +139,30 @@ body:has(#arena:not([hidden])) header{visibility:hidden}
 }
 section .version{display:grid;justify-content:center;gap:.22em;padding:.35em 0 .5em;margin-bottom:.6em;font-size:.86em}
 .version a{color:#82ffff;text-underline-offset:3px}
+
+/* Personal best */
+#best.surpassed{border-color:#fff193;background:#ffbc26;color:#36144b;box-shadow:0 3px #ab4826,0 0 20px #ffb000b5}
+#best.surpassed svg{fill:#81296a}
+#best.surpassed b{color:inherit}
+#best.surpassed span{font-size:0}
+#best.surpassed span:before{content:'¡RÉCORD!';font-size:min(4vw,25px)}
+#best.surpassed b{font-size:min(4vw,25px)}
+header:has(.surpassed)~#hud #score{color:#fff46c;text-shadow:0 4px #a44511,0 0 22px #ff9a17}
+#panel.champion{border-color:#ffe26a;padding:min(2dvh,4vw);background:radial-gradient(ellipse at 50% 8%,#af4bce 0%,#5627a0 22%,#251459 50%,#110b43 85%);box-shadow:0 6px #b95518,0 12px #1a083f,0 0 36px #ffb61266}
+.champion .award{position:relative;display:grid;place-items:center;height:min(13dvh,28vw);isolation:isolate}
+.award:before{content:'';position:absolute;z-index:-1;height:180%;aspect-ratio:1;background:repeating-conic-gradient(#fff4a74d 0 9deg,transparent 9deg 24deg);mask-image:radial-gradient(#000 12%,transparent 69%)}
+.award svg{height:min(12dvh,26vw);width:auto;filter:drop-shadow(0 4px #632373) drop-shadow(0 0 8px #fff18999)}
+.champion h2{color:#fff385;text-shadow:0 .07em #e16612,0 .14em #52104e;font-size:min(5.8dvh,10.6vw,48px);margin:0}
+.newPoints{display:block;color:white;font-size:min(8.5dvh,16vw,74px);font-weight:400;text-shadow:0 4px #7f48dd}
+.newPoints small{font-size:.52em}
+.gain{display:table;margin:.15em auto .4em;padding:.1em .65em .17em;background:#1a0c50;color:#6bffe4;border:1px solid #9777fa;border-radius:1em;font-size:.92em}
+.champion section p{margin:.22em 0;color:#ffdd6b}
+.champion footer{margin-top:1.4dvh}
+@media(prefers-reduced-motion:no-preference){
+ .award:before{animation:rays 9s linear infinite}
+ .award svg,.champion h2,.newPoints,#best.surpassed{animation:prizePop .54s cubic-bezier(.2,.8,.25,1.42) backwards}
+ .champion h2{animation-delay:.12s}
+ .newPoints{animation-delay:.24s}
+}
+@keyframes rays{to{transform:rotate(360deg)}}
+@keyframes prizePop{from{transform:scale(.55);opacity:0}to{transform:scale(1);opacity:1}}

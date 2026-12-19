@@ -144,7 +144,7 @@ const soundtrack=(()=>{
  function cue(type,run={}){
   if(document.hidden||prefs.mute)return
   const burst=type==='perfect'&&run.fire===600
-  if(prefs.vibration&&navigator.vibrate&&['perfect','save','win','record'].includes(type))navigator.vibrate(burst?[22,35,28]:18)
+  if(prefs.vibration&&navigator.vibrate&&['perfect','save','win','record','fanfare'].includes(type))navigator.vibrate(type==='fanfare'?[36,55,65]:burst?[22,35,28]:18)
   if(!ac||!prefs.effects)return
   const now=ac.currentTime
   if(now-lastCue<.035&&(type==='hit'||type==='perfect'))return
@@ -152,7 +152,13 @@ const soundtrack=(()=>{
   const s=songs[active>=0?active:Math.max(0,desired)]
   const root=barTime.filter(b=>b.time<=now).at(-1)?.root??+s.bars[0]
   const at=(d,delay,v=.15,len=.34)=>engine.note(fx,now+delay,pitch(s,d),len,v)
-  if(type==='hit')at(root+[0,2,4][run.hits%3],0,.21)
+  if(type==='fanfare'){
+   ;[0,2,4,7,9,11,14].forEach((n,i)=>at(n,i*.085,.15,.36))
+   ;[0,4,7,9,14].forEach(n=>at(n,.78,.115,1.05))
+   ;[0,7,4].forEach((n,i)=>at(n,.52+i*.085,.11,.29))
+  }else if(type==='milestone'){
+   ;[4,7,11].forEach((n,i)=>at(root+n,.08+i*.075,.115,.32))
+  }else if(type==='hit')at(root+[0,2,4][run.hits%3],0,.21)
   else if(type==='perfect'){
    for(const n of [0,2,4])at(root+n,0,.108,.41)
    at(root+7,.048,.125)

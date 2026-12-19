@@ -111,6 +111,10 @@ refresh()
 soundtrack.init()
 function mode(s){
  state=s;keys={};publicName()
+ if(s!=='play'){
+  $('best').classList.remove('surpassed')
+  $('hud').querySelectorAll('.confetti').forEach(bit=>bit.remove())
+ }
  $('dock').hidden=s!=='menu'
  if(s!=='menu')$('hub').hidden=true
  soundtrack.track(s==='menu'||s==='battle'?0:s==='play'?backdrop+1:-1)
@@ -118,6 +122,9 @@ function mode(s){
  $('pause').hidden=s!=='play';$('help').hidden=s!=='menu';$('best').disabled=s!=='menu'
 }
 function modal(title,body,actions){
+ panel.querySelectorAll('.confetti').forEach(bit=>bit.remove())
+ panel.classList.remove('champion')
+ panel.querySelector('.award')?.remove()
  $('heading').textContent=title
  panel.querySelector('section').innerHTML=body
  const foot=panel.querySelector('footer');foot.replaceChildren()
@@ -309,20 +316,57 @@ if(publishedGame){
  window.addEventListener('online',flush)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()})
 }
+function celebrateRecord(final){
+ const host=final?panel:$('hud')
+ if(final){
+  panel.classList.add('champion')
+  const award=document.createElement('aside')
+  award.className='award'
+  award.setAttribute('aria-hidden','true')
+  award.innerHTML='<svg viewBox="0 0 42 32" shape-rendering="crispEdges">'+
+   '<path fill="#ffad16" d="M11 4H3v9h2v3h3v2h6v-3H9v-2H7V7h4zm20 0h8v9h-2v3h-3v2h-6v-3h5v-2h2V7h-4z"/>'+
+   '<path fill="#de591b" d="M10 2h22v11h-2v4h-3v3h-4v4h4v2H15v-2h4v-4h-4v-3h-3v-4h-2z"/>'+
+   '<path fill="#ffbf13" d="M10 2h20v10h-2v4h-3v2h-8v-2h-3v-4h-2V5h-2zm10 17h2v6h-2z"/>'+
+   '<path fill="#fff794" d="M9 1h24v3H9zm5 5h2v6h-2zm1 18h12v2H15z"/>'+
+   '<path fill="#ad3a19" d="M21 5l2 4h4l-3 3 1 4-4-2-4 2 1-4-3-3h4z"/>'+
+   '<path fill="#fff9cd" d="M21 6l1 4h4l-3 2 1 3-3-2-3 2 1-3-3-2h4z"/>'+
+   '<path fill="#180935" d="M12 26h18v5H12z"/><path fill="#ffae25" d="M14 27h14v2H14z"/>'+
+   '<path fill="#fff" d="M2 19h2v2h2v2H4v2H2v-2H0v-2h2zm36-1h1v2h2v1h-2v2h-1v-2h-2v-1h2z"/></svg>'
+  panel.prepend(award)
+  panel.scrollTop=0
+  soundtrack.cue('fanfare')
+ }else{
+  soundtrack.cue('milestone')
+ }
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!host.animate)return
+ const palette=['#ffe74d','#ff8e27','#fff','#53ffe7','#ff60cc']
+ for(let i=0;i<(final?66:20);i++){
+  const bit=document.createElement('i')
+  const side=i%2?'right':'left'
+  bit.className='confetti'
+  bit.style.cssText='position:fixed;pointer-events:none;z-index:5;width:7px;height:12px;background:'+palette[i%5]+';'+side+':'+(Math.random()*(final?34:8))+'vw;top:-14px'
+  host.append(bit)
+  const drift=(side==='right'?-1:1)*(final?Math.random()*12-5:Math.random()*4)
+  const flight=bit.animate([{transform:'rotate(0deg)'},{opacity:1,offset:.65},{opacity:0,transform:'translate('+drift+'vw,'+(final?110:52)+'dvh) rotateX(640deg) rotate(480deg)'}],{duration:(final?1750:800)+Math.random()*650,delay:Math.random()*(final?900:260)})
+  flight.onfinish=()=>bit.remove()
+ }
+}
 function results(r){
  const actions=[['REPETIR',start]]
  if(publishedGame)actions.push(['MIS PARTIDAS',()=>ranks('games')])
  actions.push(['MENÚ',home])
  const link='https://kikomez.github.io/sky-bounce/?duelo='+r.points+'&seed='+r.seed+'&modo='+r.mode
  const share=r.points?'<a id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent('¡Te reto a superar '+r.points+' puntos en Sky Bounce! '+link)+'">Retar por WhatsApp ↗</a>':''
- const title=r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):r.record?'¡NUEVO RÉCORD!':'FIN DE PARTIDA'
- modal(title,'<b style="font-size:1.75em">'+r.points+' pts</b><br>'+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
+ const title=r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):'FIN DE PARTIDA'
+ const score=r.record?'<strong class="newPoints">'+r.points+' <small>PTS</small></strong><span class="gain">'+(r.previous?'Anterior '+r.previous+' · +'+(r.points-r.previous)+' pts':'Primera marca personal')+'</span>':'<b style="font-size:1.75em">'+r.points+' pts</b><br>'
+ modal(r.record?'¡NUEVO RÉCORD!':title,score+(r.record&&r.dueling?title+'<br>':'')+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
+ if(r.record)celebrateRecord(true)
 }
 function end(){
  mode('end')
  const r=run,d=daily(),previous=level()
- r.inputs=btoa(tape);r.record=r.points>Number($('high').textContent)
- soundtrack.cue(r.dueling?(r.points>target?'win':'lose'):r.record?'record':selected===1&&r.points?'win':'lose')
+ r.inputs=btoa(tape);r.record=r.points>r.previous
+ if(!r.record)soundtrack.cue(r.dueling?(r.points>target?'win':'lose'):selected===1&&r.points?'win':'lose')
  r.coins=Math.ceil(r.hits/2)+(r.record?5:0);r.prizes=[]
  if(r.points){
   scores.push({points:r.points,date:Date.now()});scores.sort((a,b)=>b.points-a.points)
@@ -361,6 +405,7 @@ window.onblur=pause
 function start(){
  mode('play')
  run=createRun(selected,selected===5?dayOf():challenge?duelSeed:Math.floor(random()*4294967296))
+ run.previous=scores[0]?.points||0
  run.dueling=challenge;tape='';acc=until=0;input=.5;particles=[];msg=''
  $('score').textContent='0';$('bonus').textContent=''
  $('hint').textContent='← Mueve la base →'
@@ -396,7 +441,13 @@ function tick(){
  input=Math.min(1,Math.max(0,input+.023*(Number(!!(keys.ArrowRight||keys.KeyD))-Number(!!(keys.ArrowLeft||keys.KeyA)))))
  const n=Math.round(input*255)
  tape+=String.fromCharCode(n)
+ const before=r.points
  advance(r,n,effect)
+ if(!r.over&&before<=r.previous&&r.points>r.previous)celebrateRecord(false)
+ if(r.points>r.previous){
+  $('best').classList.add('surpassed')
+  if(before!==r.points)$('high').textContent=r.points
+ }
  for(const b of r.balls){
   b.trail??=[];b.trail.push({x:b.x,y:b.y});if(b.trail.length>12)b.trail.shift()
  }
