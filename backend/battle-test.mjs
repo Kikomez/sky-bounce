@@ -6,6 +6,7 @@ const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0002_battle.sql','utf8'))
 db.exec(readFileSync('drizzle/0006_friends.sql','utf8'))
 db.exec(readFileSync('drizzle/0001_boards.sql','utf8'))
+db.exec(readFileSync('drizzle/0007_style.sql','utf8'))
 const env={DB:{batch:list=>list.map(x=>x.run()),prepare(sql){
  const q=db.prepare(sql)
  return {bind(...v){return {all:()=>({results:q.all(...v)}),first:()=>q.get(...v),run:()=>({meta:q.run(...v)})}}}
@@ -34,10 +35,10 @@ await call('a','sync',{id:s.id,round:1,inputs:tape(128)},400)
 for(const [a,b] of [[0,0],[128,0],[0,128],[128,0]]){
  now=s.start+5000;await call("a");await call("b")
  now=s.start+15000
- await call('a','sync',{id:s.id,round:s.round,emoji:2})
+ await call('a','sync',{id:s.id,round:s.round,emoji:15})
  await call('b')
  const spec=await call('c','watch')
- assert.equal(spec.me,-1);assert.equal(spec.players,undefined);assert.equal(spec.cheers[0][0],2)
+ assert.equal(spec.me,-1);assert.equal(spec.players,undefined);assert.equal(spec.cheers[0][0],15)
  now=s.start+30100
  await submit('a',a);s=await submit('b',b)
 }

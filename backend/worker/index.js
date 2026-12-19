@@ -68,11 +68,59 @@ function chaosHit(s,b,perfect,event){
  }
  if(s.bonus){s.points+=3;s.bonus=false;s.reward=s.tick;event('bonus',b,3)}
 }
-function createRun(mode,seed){
+// Two alternating arcs, with a single recovery per game. Opposite apexes
+// keep the player from being asked to catch two distant balls at once.
+function duoBall(number,x,phase,duration,velocity){
+ return {number,x,y:.79-2.12*phase*(1-phase),phase,duration,vx:velocity,vy:phase-.5}
+}
+function advanceDuo(s,input,event){
+ const random=()=>((s.rng=(Math.imul(1664525,s.rng)+1013904223)>>>0)/4294967296)
+ s.tick++
+ const level=Math.min(1,s.hits/64)
+ s.width=.39-.095*level
+ s.p=Math.max(s.width/2,Math.min(1-s.width/2,input/255))
+ for(const b of [...s.balls]){
+  b.phase=Math.min(1,b.phase+1/b.duration)
+  b.x+=b.vx/60
+  if(b.x<.035||b.x>.965){b.x=Math.min(.965,Math.max(.035,b.x));b.vx=-b.vx}
+  b.y=.79-2.12*b.phase*(1-b.phase);b.vy=b.phase-.5
+  if(b.phase<.99999)continue
+  if(Math.abs(b.x-s.p)>s.width/2+.016){
+   s.combo=0
+   if(s.rescueUsed){s.over=true;return}
+   s.rescueUsed=true;s.recover=2;s.lost=b.number
+   s.balls.splice(s.balls.indexOf(b),1)
+   event('lost',b,0)
+   continue
+  }
+  const offset=(b.x-s.p)/s.width,perfect=Math.abs(offset)<.16
+  const other=s.balls.find(v=>v!==b)
+  const half=Math.round(68-26*level)
+  b.phase=0;b.vy=-.5
+  b.duration=other?Math.round((1-other.phase)*other.duration)+half:2*half
+  b.vx=(Math.abs(offset)>.14?Math.sign(offset):random()<.5?-1:1)*(.13+.12*level+.055*random())
+  if(s.recover){
+   if(--s.recover===0){
+    s.balls.push(duoBall(s.lost,.5,.5,2*half,b.x>.5?.09:-.09))
+    event('restored',b,0)
+   }else event('recover',b,0)
+   continue
+  }
+  s.hits++;s.combo=perfect?s.combo+1:0
+  if(perfect)s.perfects++
+  s.maxCombo=Math.max(s.maxCombo,s.combo)
+  const gain=perfect?2:1
+  s.points+=gain;event(perfect?'perfect':'hit',b,gain)
+ }
+ s.over=s.tick>=108000
+}
+function createRun(mode,seed,legacy=false){
+ const duo=mode===3&&!legacy
  return {mode,seed,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
-  shield:false,fire:0,slow:0,magnet:0,wide:0,p:.5,width:.23,balls:[freshBall()],over:false,power:null}
+  shield:false,fire:0,slow:0,magnet:0,wide:0,p:.5,width:duo?.39:.23,duo,balls:duo?[duoBall(0,.35,.5,136,.1),duoBall(1,.65,0,136,-.1)]:[freshBall()],over:false,power:null}
 }
 function advance(s,input,event=()=>{}){
+ if(s.duo)return advanceDuo(s,input,event)
  const random=()=>((s.rng=(Math.imul(1664525,s.rng)+1013904223)>>>0)/4294967296)
  const hard=s.mode===2,multi=s.mode===3,timed=s.mode===1
  s.tick++
@@ -238,6 +286,12 @@ async function battle(req,db,json){
  const {op,alias,code}=data
  const hero=Number.isInteger(data.hero)&&data.hero>=0&&data.hero<20?data.hero:0
  const stmt=(sql,...args)=>db.prepare(sql).bind(...args)
+ if(op==='style'){
+  const {frame,epithet}=data
+  if(!Number.isInteger(frame)||frame<0||frame>11||!Number.isInteger(epithet)||epithet<0||epithet>19)return json({},400)
+  await stmt('INSERT INTO player_style VALUES(?,?,?) ON CONFLICT(player) DO UPDATE SET frame=excluded.frame,epithet=excluded.epithet',await playerId(data.key),frame,epithet).run()
+  return json({ok:true})
+ }
  if(op==='records'){
   const history=await stmt('SELECT coalesce((SELECT name FROM pilots WHERE id=winner),champion) champion,coalesce((SELECT name FROM pilots WHERE id=loser),opponent) opponent,finished,tally,winner=? AS won FROM battle_results WHERE winner=? OR loser=? ORDER BY finished DESC LIMIT 10',id,id,id).all()
   const top=await stmt('SELECT coalesce((SELECT name FROM pilots WHERE id=winner),champion) champion,count(*) AS wins,max(finished) AS recent FROM battle_results GROUP BY winner ORDER BY wins DESC,recent LIMIT 10').all()
@@ -291,7 +345,7 @@ async function battle(req,db,json){
    s.seen[me]=now
    if(op==='leave')s.closed=true
    if(data.id===s.id&&data.round===s.round){
-    if(Number.isInteger(data.emoji)&&data.emoji>=0&&data.emoji<4)s.cheers[me]=[data.emoji,now]
+    if(Number.isInteger(data.emoji)&&data.emoji>=0&&data.emoji<16)s.cheers[me]=[data.emoji,now]
     if(data.ready&&s.players.length===2&&(!s.round||s.winner!==null)){
      s.ready[me]=true
      if(s.ready.every(Boolean)){
@@ -376,7 +430,7 @@ export default {async fetch(req,env){
  const legacy=mode===0&&period==='all'?
  " UNION ALL SELECT player,alias,points,achieved,'' AS country,0 AS avatar FROM scores":''
  const base='WITH entries AS (SELECT player,alias,points,achieved,country,avatar FROM boards WHERE mode=? AND period=?'+legacy+'), unique_best AS (SELECT *,row_number() OVER(PARTITION BY player ORDER BY points DESC,achieved) AS n FROM entries), ranked AS (SELECT *,row_number() OVER(ORDER BY points DESC,achieved,player) AS pos,lag(points) OVER(ORDER BY points DESC,achieved,player) AS rival FROM unique_best WHERE n=1) '
- const top=async()=> (await db.prepare(base+'SELECT coalesce(p.name,r.alias) alias,r.points,coalesce(p.country,r.country) country,r.avatar FROM ranked r LEFT JOIN pilots p ON p.player=r.player WHERE points>0 ORDER BY pos LIMIT 10').bind(mode,period).all()).results
+ const top=async()=> (await db.prepare(base+'SELECT coalesce(p.name,r.alias) alias,r.points,coalesce(p.country,r.country) country,r.avatar,coalesce(c.frame,0) frame,coalesce(c.epithet,0) epithet FROM ranked r LEFT JOIN player_style c ON c.player=r.player LEFT JOIN pilots p ON p.player=r.player WHERE points>0 ORDER BY pos LIMIT 10').bind(mode,period).all()).results
  if(path==='/'&&req.method==='GET'){
   const rows=await top()
   return new Response(page+'<p>'+modes[mode]+' · <a href="?mode='+mode+'&period=today">Hoy</a> <a href="?mode='+mode+'&period=week">Semana</a> <a href="?mode='+mode+'">Histórico</a></p>'+(rows.length?'<ol>'+rows.map(s=>'<li>'+s.alias+'<strong>'+s.points+' pts</strong></li>').join('')+'</ol>':'<p>¡Consigue el primer puesto!</p>')+'<a href="'+origin+'/sky-bounce/">JUGAR</a>',{headers:{'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"}})
@@ -395,14 +449,14 @@ export default {async fetch(req,env){
  if(req.method==='GET')return json({rows:await top()})
  if(req.method!=='POST'||req.headers.get('Origin')!==origin)return json({},403)
  if(!req.headers.get('Content-Type')?.startsWith('application/json')||Number(req.headers.get('Content-Length'))>150000)return json({},400)
- const {alias,points,key,seed,inputs,country,avatar,runId=crypto.randomUUID()}=await req.json().catch(()=>null)||{}
+ const {rules,alias,points,key,seed,inputs,country,avatar,runId=crypto.randomUUID()}=await req.json().catch(()=>null)||{}
  if(typeof runId!=='string'||!/^[0-9a-f-]{32,36}$/.test(runId)||typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||
  typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)||typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
  !Number.isInteger(avatar)||avatar<0||avatar>19||!Number.isInteger(seed)||seed<0||seed>4294967295||
  (mode===5&&(seed>day||seed<19000))||typeof inputs!=='string'||inputs.length>144000||!Number.isSafeInteger(points)||points<0)return json({},400)
  let tape
  try{tape=atob(inputs)}catch{return json({},400)}
- const run=createRun(mode,seed)
+ const run=createRun(mode,seed,rules!==43)
  for(let i=0;i<tape.length;i++){
   if(run.over)return json({},400)
   advance(run,tape.charCodeAt(i))

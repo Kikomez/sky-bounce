@@ -56,6 +56,7 @@ function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]
  c.restore()
 }
 function pad(x,y,w){
+ if(profile.pad>=4)return platform(ctx,x,y,w,profile.pad,artTime())
  const u=w/44
  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(u,u)
  function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
@@ -72,10 +73,10 @@ let W,H,A,L,state='menu',keys={},particles=[],run,input=.5,tape='',acc=0,msg='',
 const skins=[{},{g:'#4ceaff',o:'#189de4',l:'#a6ffff',b:'#3850c4'},{g:'#fd83dc',o:'#d449aa',l:'#ffc5ed',b:'#a4299a'},{g:'#99f64b',l:'#ebffa0',o:'#4fb936',b:'#12685b'}]
 const colors=['#15dfed','#ff5eae','#ffbc28','#85ff65']
 const icons=['🟡','🔵','🟣','🟢','🐱','🐸','🐼','🐥','🦇','👻','🤖','🦊','🐺','🐲','👹','🦄','🥷','🦁','🌌','🐉']
-const worlds=['Espacio','Océano','Selva','Volcán','Neón']
-const art=['','ocean','jungle','lava','neon']
+const worlds=['Espacio','Océano','Selva','Volcán','Neón','Templo','Glaciar','Santuario','Cosmos','Alba']
+const art=['','ocean','jungle','lava','neon','temple','frost','shrine','astral','dawn']
 const items={wide:'Gigante',slow:'Cámara lenta',magnet:'Imán',shield:'Escudo'}
-const hints=['Sobrevive y bate tu récord','Suma puntos durante 60 s','Más rápido y sin ayudas','Salva al menos una pelota','Supera a un amigo','La misma semilla para todos','Obstáculos desde 10 pts · Supera el impacto y gana +3']
+const hints=['Sobrevive y bate tu récord','Suma puntos durante 60 s','Más rápido y sin ayudas','Alterna las dos · Un rescate por partida','CPU, meta personal o reto por enlace','La misma semilla para todos','Obstáculos desde 10 pts · Supera el impacto y gana +3']
 const get=(key,def)=>{try{return JSON.parse(localStorage.getItem(key))??def}catch{return def}}
 const put=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}}
 const profile=get('skyPlayer',{xp:0,coins:0,skin:0,pad:0,trail:0,world:0,owned:[],badges:[],country:'',daily:{}})
@@ -89,11 +90,12 @@ const invitedMode=Math.max(0,Math.min(modes.length-1,parseInt(params.get('modo')
 const scoreKey=()=>selected?'skyScores'+selected:'skyScores'
 function save(){put('skyPlayer',profile);refresh();window.dispatchEvent(new Event('sky-save'))}
 let backdrop=-1
+function playSong(){return profile.music?6+profile.music:1+backdrop%5}
 function world(n){
  if(backdrop===n)return
  backdrop=n
- if(state==="play")soundtrack.track(n+1)
- document.body.style.backgroundImage=n?'linear-gradient(#0b063333,#0b063333),url('+art[n]+'.webp)':''
+ if(state==="play")soundtrack.track(playSong())
+ document.body.style.backgroundImage=n?'linear-gradient(#0b063333,#0b063333),url('+art[n]+(n===9?'.svg':'.webp')+')':''
 }
 const random=Math.random,stars=Array.from({length:55},()=>[random(),random(),random()*6])
 function resize(){
@@ -117,7 +119,7 @@ function mode(s){
  }
  $('dock').hidden=s!=='menu'
  if(s!=='menu')$('hub').hidden=true
- soundtrack.track(s==='menu'||s==='battle'?0:s==='play'?backdrop+1:-1)
+ soundtrack.track(s==='menu'||s==='battle'?0:s==='play'?playSong():-1)
  $('menu').hidden=s!=='menu';$('hud').hidden=s==='menu'
  $('pause').hidden=s!=='play';$('help').hidden=s!=='menu';$('best').disabled=s!=='menu'
 }
@@ -172,12 +174,9 @@ function rowsMenu(title,entries,desc='',actions=[['VOLVER',home]]){
 }
 function choose(){
  rowsMenu('MODOS',modes.map((name,i)=>[name,hints[i],()=>{
-  selected=i;challenge=i===4;refresh()
+  selected=i;cpuLevel=null;challenge=i===4;refresh()
   if(i===4)duel();else{panel.close();home()}
  },i===selected]))
-}
-function duel(){
- modal('DUELO',''+modes[selected===4?0:selected]+' · Supera la marca de tu amigo.<p><label>Objetivo <input type="number" id="goal" value="'+target+'" min="1" max="99999"></label></p>Comparte tu resultado para devolverle el reto.',[['JUGAR',()=>{target=Math.max(1,Math.min(99999,parseInt($('goal').value)||target));start()}],['MODOS',choose]])
 }
 $('choose').onclick=choose
 const badges=['Primer rebote','Fuego ×3','50 puntos','Doble órbita','Duelista']
@@ -205,11 +204,11 @@ function ranks(period='all'){
  glyphs.push('M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3zM7 4h2v2h2v1h1v2h-1v1H9v2H7v-2H5V9H4V7h1V6h2z')
  const choices=modes.map((name,i)=>'<button aria-pressed="'+(selected===i)+'"><svg aria-hidden="true" viewBox="0 0 16 16"><path fill-rule="evenodd" d="'+glyphs[i]+'"/></svg>'+name+'</button>').join('')
  const periods=['Hoy','Semana','Histórico','Mis partidas'].map((name,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+name+'</button>').join('')
- modal('RANKING','<aside id="category" role="group" aria-label="Modo de juego">'+choices+'</aside><nav aria-label="Clasificación">'+periods+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
+ modal('RANKING','<aside id="category" role="group" aria-label="Modo de juego">'+choices+'</aside><nav aria-label="Clasificación">'+periods+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
  const mode=selected,rows=$('rows'),note=$('note')
  $('category').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
   if(i===selected)return
-  selected=i;challenge=i===4;refresh();ranks(period)
+  selected=i;cpuLevel=null;challenge=i===4;refresh();ranks(period)
   $('category').children[i].focus({preventScroll:true})
  })
  panel.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
@@ -226,6 +225,7 @@ function ranks(period='all'){
    for(const value of [...cells,s.points+' pts']){
     const span=document.createElement('span');span.textContent=value;li.append(span)
    }
+   if(!games)decorateRow(li,s)
    rows.append(li)
   }
  }
@@ -323,7 +323,7 @@ async function flush(){
 function publishRun(r){
  if(!publishedGame)return
  const runId=randomId().slice(0,32),key=prefix+runId
- const item={mode:r.mode,payload:{runId,key:playerKey,alias,points:r.points,seed:r.seed,inputs:r.inputs,country:profile.country,avatar:profile.skin}}
+ const item={mode:r.mode,payload:{rules:43,runId,key:playerKey,alias,points:r.points,seed:r.seed,inputs:r.inputs,country:profile.country,avatar:profile.skin}}
  const notice=$('published')
  notice.dataset.key=key
  notice.textContent=alias+' · '+(pending.size||!navigator.onLine?'Pendiente de conexión':'Guardando…')
@@ -365,9 +365,16 @@ function celebrateRecord(final){
   const side=i%2?'right':'left'
   bit.className='confetti'
   bit.style.cssText='position:fixed;pointer-events:none;z-index:5;width:7px;height:12px;background:'+palette[i%5]+';'+side+':'+(Math.random()*(final?34:8))+'vw;top:-14px'
+  if(profile.party){
+   bit.textContent=partyIcons[profile.party];bit.style.background='none';bit.style.fontSize='20px'
+   bit.style.color=ink[profile.party+2]
+  }
   host.append(bit)
   const drift=(side==='right'?-1:1)*(final?Math.random()*12-5:Math.random()*4)
-  const flight=bit.animate([{transform:'rotate(0deg)'},{opacity:1,offset:.65},{opacity:0,transform:'translate('+drift+'vw,'+(final?110:52)+'dvh) rotateX(640deg) rotate(480deg)'}],{duration:(final?1750:800)+Math.random()*650,delay:Math.random()*(final?900:260)})
+  const rise=[1,4,6].includes(profile.party)
+  if(rise)bit.style.top='100dvh'
+  const distance=(rise?-1:1)*(final?110:52)
+  const flight=bit.animate([{transform:'rotate(0deg)'},{opacity:1,offset:.65},{opacity:0,transform:'translate('+drift+'vw,'+distance+'dvh) rotateX('+(profile.party===3?0:640)+'deg) rotate('+(profile.party?90:480)+'deg)'}],{duration:(final?1750:800)+Math.random()*650,delay:Math.random()*(final?900:260)})
   flight.onfinish=()=>bit.remove()
  }
 }
@@ -377,9 +384,9 @@ function results(r){
  actions.push(['MENÚ',home])
  const link='https://kikomez.github.io/sky-bounce/?duelo='+r.points+'&seed='+r.seed+'&modo='+r.mode
  const share=r.points?'<a id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent('¡Te reto a superar '+r.points+' puntos en Sky Bounce! '+link)+'">Retar por WhatsApp ↗</a>':''
- const title=r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):'FIN DE PARTIDA'
+ const title=r.cpu&&r.points===target?'¡EMPATE!':r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):'FIN DE PARTIDA'
  const score=r.record?'<strong class="newPoints">'+r.points+' <small>PTS</small></strong><span class="gain">'+(r.previous?'Anterior '+r.previous+' · +'+(r.points-r.previous)+' pts':'Primera marca personal')+'</span>':'<b style="font-size:1.75em">'+r.points+' pts</b><br>'
- modal(r.record?'¡NUEVO RÉCORD!':title,score+(r.record&&r.dueling?title+'<br>':'')+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
+ modal(r.record?'¡NUEVO RÉCORD!':title,score+(r.cpu?'CPU '+r.cpu.name+' · '+target+' pts<br>':'')+(r.record&&r.dueling?title+'<br>':'')+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
  if(r.record)celebrateRecord(true)
 }
 function end(){
@@ -411,7 +418,7 @@ const builtAt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'sho
 $('help').onclick=()=>{
  const update=location.protocol==='file:'?'':'<a href="./actualizar.html">Buscar actualizaciones</a>'
  const details='<div class="version"><b>Versión '+build.content+'</b><time datetime="'+build.dataset.built+'">'+builtAt+' · hora local</time>'+update+'</div>'
- modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Elige un modo sobre Jugar. En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.<p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p>En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',start],['MENÚ',home]])
+ modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> En Multibola alterna dos pelotas. Tras el primer fallo, devuelve la que queda dos veces sin puntuar para recuperar la otra. El segundo fallo termina la partida. En Multibola no hay objetos ni Fuego.</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p>En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
 }
 function pause(){
  if(state!=='play')return
@@ -424,14 +431,16 @@ document.onvisibilitychange=()=>{if(document.hidden)pause()}
 window.onblur=pause
 function start(){
  mode('play')
+ if(selected===4&&cpuLevel!==null)duelSeed=Math.floor(random()*4294967296)
  run=createRun(selected,selected===5?dayOf():challenge?duelSeed:Math.floor(random()*4294967296))
+ if(selected===4&&cpuLevel!==null){run.cpu=cpuReplay(cpuLevel,duelSeed);target=run.cpu.score}
  run.previous=scores[0]?.points||0
  run.dueling=challenge;tape='';acc=until=0;input=.5;particles=[];msg=''
  $('score').textContent='0';$('bonus').textContent=''
  $('hint').textContent='← Mueve la base →'
  soundtrack.cue('start')
 }
-$('play').onclick=start
+$('play').onclick=()=>selected===4?duel():start()
 function move(e){
  if(state==='play'&&e.isPrimary&&(e.pointerType!=='touch'||e.buttons))input=Math.max(0,Math.min(1,(e.clientX-L)/A))
 }
@@ -441,20 +450,25 @@ onkeydown=e=>{
  if(panel.open||$('mixer').open)return
  if(!$('hub').hidden){if(e.key==='Escape')club('home');return}
  if(e.key==='Escape'||e.code==='KeyP')pause()
- else if(e.code==='Space'&&state==='menu'&&document.activeElement===document.body)start()
+ else if(e.code==='Space'&&state==='menu'&&document.activeElement===document.body)$('play').click()
  else keys[e.code]=true
 }
 onkeyup=e=>keys[e.code]=false
 function effect(type,b,gain){
  const r=run,perfect=type==='perfect'
+ if(perfect&&profile.burst)r.spark={tick:r.tick,x:b.x}
  msg=type==='save'?'¡Salvada!':type==='item'?items[b.kind]:perfect?'¡Perfecto! +'+gain:'+'+gain
  until=r.tick+28
+ if(r.duo&&!gain){
+  msg={lost:'¡Rescate! Sin puntos',recover:'¡Un rebote más!',restored:'¡Vuelven las dos!'}[type]
+  until=r.tick+64;soundtrack.cue(type==='restored'?'milestone':type==='lost'?'lose':'hit',r);return
+ }
  if(type==='impact'){msg='¡Devuélvela para ganar +3!';soundtrack.cue('item');return}
  if(type==='bonus'){msg='';soundtrack.cue('milestone');return}
  soundtrack.cue(type,r)
  for(let i=0;i<18;i++)particles.push({x:b.x,y:b.y,vx:random()-.5,vy:-random()*.65,life:.46,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
  if(gain&&r.hits%12===0){
-  world((backdrop+1)%Math.min(5,level()))
+  if(profile.world<5)world((backdrop+1)%Math.min(5,level()))
   msg=worlds[backdrop]+' · '+msg
  }
 }
@@ -465,6 +479,7 @@ function tick(){
  tape+=String.fromCharCode(n)
  const before=r.points
  advance(r,n,effect)
+ if(r.cpu&&!r.cpu.model.over)advance(r.cpu.model,r.cpu.inputs[r.cpu.model.tick])
  if(!r.over&&before<=r.previous&&r.points>r.previous)celebrateRecord(false)
  if(r.points>r.previous){
   $('best').classList.add('surpassed')
@@ -480,7 +495,7 @@ function tick(){
  $('bonus').textContent=r.tick<until?msg:r.combo?'✦ ×'+r.combo:''
  const flags=Object.entries(items).filter(([k])=>r[k]).map(([k,v])=>v+(k==='shield'?'':' '+Math.ceil(r[k]/60)))
  if(r.fire)flags.unshift('🔥 ×3 · '+Math.ceil(r.fire/60)+' s')
- const note=selected===1?Math.ceil((3600-r.tick)/60)+' s'+(r.dueling?' · Meta '+(target+1):''):r.dueling?(r.points>target?'¡Superado!':'Meta '+(target+1)):r.tick<90?'← Mueve la base →':modes[selected]
+ const note=r.cpu?'CPU '+r.cpu.name+' · '+(r.points>target?'¡Superada!':'Ganas con '+(target+1)+' pts'):r.duo?(r.recover?'Rescate · Faltan '+r.recover+' rebotes':r.rescueUsed?'Sin rescate · Mantén las dos':'Mantén las dos · 1 rescate')+(r.dueling?' · Meta '+(target+1):''):selected===1?Math.ceil((3600-r.tick)/60)+' s'+(r.dueling?' · Meta '+(target+1):''):r.dueling?(r.points>target?'¡Superado!':'Meta '+(target+1)):r.tick<90?'← Mueve la base →':modes[selected]
  $('hint').textContent=note+'\n'+flags.join(' · ')
  if(r.over)end()
 }
@@ -496,6 +511,12 @@ function render(t){
  }
  ctx.globalAlpha=1
  if(state==='battle'||!$('hub').hidden)return
+ if(backdrop>=5){
+  for(let i=0;i<24;i++){
+   const x=(stars[i][0]*W+Math.sin(t+i)*20+W)%W,y=(stars[i][1]*H+t*(7+i%7))%H
+   star(x,y,1+i%2,['#ffdf84','#dffaff','#ff9fd5','#aa87ff','#ffe4ba'][backdrop-5])
+  }
+ }
  if(state==='menu'){
   const unit=Math.min(H/800,W/435),center=W/2,py=.49*H
   let by=py-unit*(46+32*Math.abs(Math.sin(t*2.35)))
@@ -505,13 +526,15 @@ function render(t){
   }
   ctx.shadowColor='#00edff';ctx.shadowBlur=18
   pad(center,py,unit*176);ctx.shadowBlur=0
+  transformArt(ctx,center,by,unit*72,outfit(profile),t)
   sprite(ctx,center,by,Math.round(unit*72),Math.sin(t*2.35)>.75)
  }else{
   const r=run
   ctx.fillStyle=r.fire?'#ff3a131c':'#08033638';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#ffffff38'
   if(L>1)for(let i=.17;i<.85;i+=.026)for(let xx of [L,W-L])ctx.fillRect(xx,H*i,2,7)
-  if(r.shield){ctx.fillStyle='#67fff9';ctx.fillRect(L,H*.85,A,3)}
+  if(r.shield)barrier(ctx,L,H*.85,A,profile.guard,t)
+  if(r.spark)burstArt(ctx,profile.burst,L+A*r.spark.x,.79*H,A*.2,(r.tick-r.spark.tick)/27)
   for(const a of particles){ctx.fillStyle=a.color;ctx.fillRect(L+A*a.x,H*a.y,14*a.life,14*a.life)}
   if(r.power){
    const u=r.power,x=L+u.x*A,y=u.y*H
@@ -519,10 +542,12 @@ function render(t){
    const label=items[u.kind],w=ctx.measureText(label).width+14
    ctx.fillStyle='#89ffff';ctx.fillRect(x-w/2,y-12,w,24);ctx.fillStyle='#110539';ctx.fillText(label,x,y+5)
   }
+  if(r.cpu)drawCPU(r.cpu)
   drawChaos(ctx,r,L,0,A,H)
   pad(L+r.p*A,.79*H+.023*A,r.width*A)
   for(const b of r.balls){
-   for(const [i,a] of (b.trail||[]).entries()){
+   if(profile.trail>=4)ribbon(ctx,profile.trail,b.trail||[],L,0,A,H,A*.046,r.combo,profile.skin)
+   else for(const [i,a] of (b.trail||[]).entries()){
     ctx.globalAlpha=i/16
     const color=r.fire?i%2?'#ff7721':'#fff34d':profile.trail===3?colors[i%4]:[signature(profile.skin),'#5cffff','#ff8bef'][profile.trail]
     const size=A*.023*i/9
@@ -531,9 +556,15 @@ function render(t){
     else ctx.fillRect(L+a.x*A-size/2,a.y*H-size/2,size,size)
    }
    ctx.globalAlpha=1
+   if(r.duo){
+    ctx.strokeStyle=b.number?'#ff88e7':'#63ffff';ctx.lineWidth=2;ctx.beginPath()
+    ctx.arc(L+b.x*A,b.y*H,A*.031,0,Math.PI*2);ctx.stroke()
+    if(b.vy>0){ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(L+b.x*A-4,H*b.y-A*.05,8,4)}
+   }
    ctx.shadowBlur=15;ctx.shadowColor=r.fire?'#ff4c11':'#ffc526'
    ctx.fillStyle=ctx.shadowColor;ctx.beginPath();ctx.arc(L+b.x*A,b.y*H,.02*A,0,Math.PI*2);ctx.fill()
    ctx.shadowBlur=0
+   transformArt(ctx,L+b.x*A,b.y*H,A*.046,outfit(profile),t)
    sprite(ctx,L+b.x*A,b.y*H,Math.round(.046*A),b.vy<0||b.y>.7)
    ctx.shadowBlur=0
   }
@@ -546,10 +577,10 @@ function frame(ms){
   acc+=dt
   while(acc>=1/60&&state==='play'){acc-=1/60;tick()}
  }
- render(ms/1000);requestAnimationFrame(frame)
+ render(ms/1000);showSamples(ms/1000);drawDemo();requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
-if(challenge){selected=invitedMode||4;refresh();duel()}
+addEventListener('DOMContentLoaded',()=>requestAnimationFrame(frame),{once:true})
+if(challenge){selected=invitedMode||4;refresh();duel(true)}
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
  const sw=navigator.serviceWorker
  let pendingUpdate=false

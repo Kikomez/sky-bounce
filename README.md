@@ -4,6 +4,14 @@
 
 Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
 
+## Tienda y probador · versión 4.3
+
+Toca el icono de tres líneas en Tienda para abrir las 13 categorías. Hay 152 opciones en las diez categorías principales y 15 en música, temas y Chaos, contando los estilos de serie. Las monedas se consiguen jugando. El probador permite combinar piezas antes de comprarlas. Arrastra la plataforma para probar tu diseño. Si sueltas el dedo, la demostración continúa sola. No se gastan monedas hasta confirmar la compra.
+
+Las seis ofertas diarias cambian a las 00:00 UTC. El lunes cambia la pieza legendaria. Se aplica el mayor descuento disponible entre el 25 % diario, el 40 % semanal y el 35 % por la última pieza de un conjunto. Los nueve conjuntos activan alas y un aura al equipar sus seis piezas. El cofre misterioso cuesta 180 monedas y contiene una pieza nueva de precio base igual o superior. Las piezas disponibles tienen la misma probabilidad.
+
+Los marcos y títulos equipados se ven en el ranking público. La emoción elegida se coloca al principio de los accesos rápidos de Sky Battle. Los estilos no alteran las colisiones. Las canciones nuevas se pueden escuchar antes de comprarlas y equipar para los modos individuales.
+
 ## Chaos · versión 4.2
 
 En la pantalla inicial toca Elige tu nombre para personalizar el alias generado y la bandera. Puedes modificarlos más tarde con Editar nombre.
@@ -34,11 +42,11 @@ En Social → Progreso en la nube → Activar copia puedes generar un código pr
 - Clásico termina cuando pierdes la pelota.
 - Contrarreloj permite volver a intentarlo durante 60 segundos.
 - Hardcore aumenta la velocidad y elimina escudos y objetos.
-- Multibola añade una segunda pelota tras 2,5 segundos.
-- Duelo permite fijar un objetivo. Al terminar puedes enviar un enlace por WhatsApp. Quien lo recibe juega por separado con la misma semilla y modalidad de origen. El objetivo es editable. El reto diario usa siempre la semilla del día vigente.
+- Multibola comienza con dos pelotas que llegan por turnos. La base empieza con un ancho del 39 % del campo. Los rebotes se aceleran gradualmente, con un mínimo de 0,7 s entre llegadas. Tras el primer fallo, devuelve dos veces la pelota restante sin puntuar para recuperar la otra. El segundo fallo termina la partida. No hay escudos, objetos ni Fuego. Las marcas anteriores se conservan.
+- Duelo permite fijar un objetivo, competir contra una CPU local o crear un reto por enlace. Brisa es fácil, Nova adapta su objetivo a tus récords de Duelo y Clásico, y Titán es experto. Se muestra la repetición de la CPU con tu misma semilla y se compara con su puntuación final. Solo se envía la partida del jugador. Al terminar puedes enviar un enlace por WhatsApp. Quien lo recibe juega por separado con la misma semilla y modalidad de origen. El objetivo es editable. El reto diario usa siempre la semilla del día vigente.
 - Reto diario cambia a medianoche UTC. Los controles de cada jugador influyen en la trayectoria.
 
-El juego guarda en el navegador los cinco mejores resultados por modo, el nivel, las monedas y los objetos. Cada punto da 1 XP. Se abre un mundo cada 100 XP hasta el nivel 5. Cambia de escenario cada 12 rebotes entre los mundos abiertos. Los logros dan 10 monedas, los récords 5 y cada misión diaria 15.
+El juego guarda en el navegador los cinco mejores resultados por modo, el nivel, las monedas y los objetos. Cada punto da 1 XP. Se abre un mundo cada 100 XP hasta el nivel 5. Los cinco mundos iniciales rotan cada 12 rebotes entre los que tengas abiertos. Los cinco de la tienda se mantienen al equiparlos. Los logros dan 10 monedas, los récords 5 y cada misión diaria 15.
 
 ## Clasificación
 
@@ -50,7 +58,7 @@ Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio
 
 Sirve la raíz con `python3 -m http.server 8000`. La publicación de marcas solo se habilita desde el dominio autorizado de GitHub Pages. Antes de publicar una nueva versión ejecuta `node release.mjs X.Y.Z` desde la raíz y confirma los cambios en index.html, version.json y sw.js. En Ayuda se muestra la versión instalada y la hora local de compilación. Si una copia antigua no se actualiza, abre [Buscar actualizaciones](https://kikomez.github.io/sky-bounce/actualizar.html) sin borrar los datos del navegador. La instalación como aplicación y el uso sin conexión requieren una carga completa en HTTPS o localhost.
 
-El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs && node battle-test.mjs && node chaos-test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
+El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs && node battle-test.mjs && node chaos-test.mjs && node duo-test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
 
 Fuente Jersey 10 distribuida con FONT-LICENSE.txt.
 
@@ -70,4 +78,4 @@ Las funciones en línea requieren conexión desde GitHub Pages. Para ejecutar la
 
 Pulsa el altavoz para ajustar la música y los efectos, activar el modo silencioso o probar la vibración si el navegador la admite. El panel permite escuchar todas las melodías, incluso las de mundos todavía bloqueados. La música empieza después de la primera interacción. En una partida individual, abrir el panel detiene la acción hasta que vuelvas. En Sky Battle, el botón de silencio funciona sin detener el reloj.
 
-Las siete composiciones de music.js se sintetizan con Web Audio en el dispositivo. Cada una tiene ocho compases. Las rachas añaden instrumentos, los impactos usan el acorde actual y el modo Fuego acelera el ritmo. En Sky Battle la intensidad sube en los diez segundos finales. Los ajustes se guardan por navegador en skyMixer. El servicio de caché incluye el motor de audio.
+Las once composiciones de music.js se sintetizan con Web Audio en el dispositivo. Cada una tiene ocho compases. Las rachas añaden instrumentos, los impactos usan el acorde actual y el modo Fuego acelera el ritmo. En Sky Battle la intensidad sube en los diez segundos finales. Los ajustes se guardan por navegador en skyMixer. El servicio de caché incluye el motor de audio.

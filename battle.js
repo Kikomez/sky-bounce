@@ -5,7 +5,7 @@ overlay.id='arena';overlay.hidden=true
 document.body.append(overlay)
 const server=api.replace('/scores','/battle')
 const invite=new URLSearchParams(location.hash.slice(1))
-const emotes=['👏','🔥','😅','⚡']
+
 let chaos=false,client=null,view='',generation=0
 const slug=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,7)
 function identity(){
@@ -176,7 +176,8 @@ function build(c){
   }
   const move=e=>{if(e.isPrimary&&(e.pointerType!=='touch'||e.buttons))c.input=Math.max(0,Math.min(1,(e.clientX-L)/A))}
   $('pitch').onpointerdown=$('pitch').onpointermove=move
-  if(!c.watch)emotes.forEach((v,i)=>{
+  if(!c.watch)[...new Set([profile.emotion,0,1,2,3])].slice(0,4).forEach(i=>{
+   const v=emotes[i]
    const b=document.createElement('button');b.textContent=v;b.onclick=()=>{c.emoji=i;soundtrack.cue('tap')}
    $('emotes').append(b)
   })
@@ -249,7 +250,9 @@ function draw(c){
     c.input=Math.min(1,Math.max(0,c.input+.024*((c.keys.ArrowRight?1:0)-(c.keys.ArrowLeft?1:0))))
     const n=Math.round(c.input*255)
     c.raw+=String.fromCharCode(n)
-    advance(c.local,n,type=>{if(goal-c.local.tick<5)soundtrack.cue(type==='impact'?'item':type==='bonus'?'milestone':type,c.local)})
+    advance(c.local,n,(type,b)=>{if(type==='perfect'&&profile.burst)c.local.spark={x:b.x,tick:c.local.tick};if(goal-c.local.tick<5)soundtrack.cue(type==='impact'?'item':type==='bonus'?'milestone':type,c.local)})
+    const b=c.local.balls[0]
+    b.trail??=[];b.trail.push({x:b.x,y:b.y});if(b.trail.length>12)b.trail.shift()
    }
    return c.local
   }
@@ -272,7 +275,9 @@ function draw(c){
   const pw=r.width*w,py=y+.79*h+ballSize/2
   z.fillStyle=tint;z.fillRect(x+r.p*w-pw/2,py,pw,Math.max(3,pw*.11))
   z.fillStyle='#fff';z.fillRect(x+r.p*w-pw*.13,py,pw*.26,Math.max(1,pw*.04))
-  if(r.shield){z.fillStyle=tint;z.fillRect(x,y+.88*h,w,2)}
+  if(i===s.me&&profile.pad>=4)platform(z,x+r.p*w,py,pw,profile.pad,now/1000)
+  if(r.shield)barrier(z,x,y+.88*h,w,i===s.me?profile.guard:0,now/1000)
+  if(r.spark)burstArt(z,profile.burst,x+r.spark.x*w,y+.79*h,w*.2,(r.tick-r.spark.tick)/27)
   if(r.power){
    z.fillStyle='#87fff9';z.fillRect(x+r.power.x*w-ballSize/2,y+r.power.y*h,ballSize,ballSize)
    if(!mini)label(items[r.power.kind],x+r.power.x*w,y+r.power.y*h-6,19)
@@ -281,6 +286,10 @@ function draw(c){
   for(const b of r.balls){
    if(b.y>.98)continue
    if(r.fire){z.fillStyle='#ff6011';z.beginPath();z.arc(x+b.x*w,y+b.y*h,ballSize*.8,0,Math.PI*2);z.fill()}
+   if(i===s.me){
+    ribbon(z,profile.trail,b.trail||[],x,y,w,h,ballSize,r.combo,profile.skin)
+    transformArt(z,x+b.x*w,y+b.y*h,ballSize,outfit(profile),now/1000)
+   }
    sprite(z,x+b.x*w,y+b.y*h,Math.max(8,Math.round(ballSize)),b.vy<0,s.heroes?.[i]??0,i===s.me?profile.evolution[profile.skin]:0)
   }
   if(!mini)label([r.fire?'🔥 ×3':'',...Object.keys(items).filter(k=>r[k]).map(k=>items[k])].join(' '),x+w/2,y+h*.96,20,tint)

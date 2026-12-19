@@ -8,6 +8,7 @@ db.exec(readFileSync('drizzle/0001_boards.sql','utf8'))
 db.exec(readFileSync('drizzle/0003_partidas.sql','utf8'))
 db.exec(readFileSync('drizzle/0004_history.sql','utf8'))
 db.exec(readFileSync('drizzle/0006_friends.sql','utf8'))
+db.exec(readFileSync('drizzle/0007_style.sql','utf8'))
 const env={DB:{batch:stmts=>stmts.map(s=>s.run()),prepare(q){const stmt=db.prepare(q);return {bind(...v){return {all:()=>({results:stmt.all(...v)}),first:()=>stmt.get(...v),run:()=>stmt.run(...v)}}}}}}
 const call=(mode,data,period='all')=>worker.fetch(new Request('https://test/scores?mode='+mode+'&period='+period,data?{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify(data)}:{}),env)
 db.exec("INSERT INTO scores VALUES('legacy','Legacy',99,1)")
@@ -19,7 +20,7 @@ for(let mode=0;mode<7;mode++){
   const n=Math.round(255*(r.tick<720?(r.balls[0]?.x??.5):0))
   tape+=String.fromCharCode(n);advance(r,n)
  }
- const mark={runId:crypto.randomUUID(),alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:19,inputs:btoa(tape)}
+ const mark={rules:43,runId:crypto.randomUUID(),alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:19,inputs:btoa(tape)}
  console.log(mode,r.tick,r.points,r.maxCombo)
  assert.equal((await call(mode,{...mark,avatar:20})).status,400)
  if(mode===1)assert.equal(r.tick,3600)
@@ -70,3 +71,11 @@ for(const period of ['today','week','all']){
  assert.equal(rows[0].country,'AR')
 }
 console.log('Renamed OK')
+
+const style=frame=>worker.fetch(new Request('https://test/battle',{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify({...auth,op:'style',frame,epithet:19})}),env)
+assert.equal((await style(12)).status,400)
+assert.equal((await style(11)).status,200)
+const decorated=(await (await call(1,null)).json()).rows[0]
+assert.equal(decorated.frame,11)
+assert.equal(decorated.epithet,19)
+console.log('Style OK')

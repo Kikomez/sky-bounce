@@ -1,7 +1,7 @@
 'use strict'
 const hazardNames=['Bumper','Cristal','Planeta','Portales']
 const hazardColors=['#fc74ff','#74fffb','#ffbd51','#7eff92']
-function drawChaos(z,r,x,y,w,h,mini=false,watch=false){
+function drawChaos(z,r,x,y,w,h,mini=false,watch=false,style=profile.chaosSkin){
  if(!r.chaos)return
  const o=r.hazard,t=r.tick
  z.save()
@@ -25,7 +25,7 @@ function drawChaos(z,r,x,y,w,h,mini=false,watch=false){
  }
  if(t-r.reward<55)label(t-r.blocked<55?(r.mode===1?'¡Contraataque! +3':'¡Neutralizado! +3'):'¡Superado! +3',.48,'#83ffe4')
  if(o){
-  const color=hazardColors[o.kind],warning=t<o.at
+  const color=style?['','#ffbf42','#6adfff','#ccff42','#ff437a'][style]:hazardColors[o.kind],warning=t<o.at
   const size=Math.min(.072*w,.043*h)
   const left=warning?o.at-t:o.end-t
   if(!watch)label((warning?'¡Atención! ':'')+hazardNames[o.kind]+' · '+Math.ceil(left/60)+' s'+(o.defense?' · '+o.defense+'/3':''),.4,warning?'#fff885':color)
@@ -62,6 +62,10 @@ function drawChaos(z,r,x,y,w,h,mini=false,watch=false){
      for(let i=0;i<3;i++){ring(19,0,1.65);ring(12,.6,2.2);z.rotate(2*Math.PI/3)}
      z.strokeStyle='white';ring(5)
     }
+   }
+   if(style&&o.armed&&!warning){
+    z.shadowBlur=0;z.fillStyle=color
+    for(let i=0;i<style+3;i++){z.rotate(2*Math.PI/(style+3));z.fillRect(-2,-28,4,5)}
    }
    z.restore()
   }

@@ -18,6 +18,10 @@ const soundtrack=(()=>{
    '5--7-895 3-575-32 4-79--47 6-841--- 9-875-32 3--5-757 9-742-10 4-64--21','048ac','0268ae'],
   ['Sky Battle · Pulso final',134,62,minor,'06350456',
    '0-047-42 6-416-41 3-357-53 5-735-32 7-97b-94 4-647-64 8-759-75 6-841-46','0368ac','024689ce']
+ ,['Luceros',120,62,major,'03450543','0-247-94 5-423-1- 2-457-98 9-754-2- 4-247-54 2-456-78 9-754-21 0---4-2-','048c','0268ae'],
+ ['Boreal',92,57,minor,'50362430','7-9-4-20 1---3-5- 6-84-5-7 4---2-3- 9-b-7-42 5-3-10-- 2-4-6-43 0---4---','08','048c'],
+ ['Kilovatio',144,55,minor,'06530346','0-704-70 6-956-42 575-8-75 3-535-43 0-207-24 353-757- 4-664-42 681-6421','048ac','02468ace'],
+ ['Sakura',104,65,major,'30543140','2--4-57- 9-75-420 4-57--9- 754--2-- 2--4-57- 9-754-20 0-247-54 2--0----','08c','068e']
  ].map(([title,bpm,key,scale,bars,hook,kick,bass])=>({title,bpm,key,scale,bars,hook:hook.replaceAll(' ',''),kick,bass}))
  const hz=n=>440*2**((n-69)/12)
  function pitch(song,degree){
@@ -66,7 +70,7 @@ const soundtrack=(()=>{
     const motif=s.hook[bar*8+i/2]
     if(motif!=='-'){
      const n=parseInt(motif,16),len=u*(s.hook[bar*8+i/2+1]==='-'?5:3)
-     const timbre=['triangle','sine','sine','triangle','sawtooth','square','triangle'][id]
+     const timbre=['triangle','sine','sine','triangle','sawtooth','square','triangle','triangle','sine','triangle','sine'][id]
      play(n,len,id===4||id===5?.065:.115,timbre)
      play(n,len*.94,.028,'sine',3*u)
      if([2,3,6].includes(id))play(n+7,.12,.038,'sine')
@@ -209,7 +213,7 @@ const soundtrack=(()=>{
   el('audio').onclick=()=>{
    const playing=state==='play'
    if(playing)mode('pause')
-   pick.value=String(playing?backdrop+1:0)
+   pick.value=String(playing?playSong():0)
    dialog.onclose=()=>{preview=null;track(playing?-1:0);refresh();if(playing){resume();if(document.hidden)pause()}}
    dialog.showModal()
   }
@@ -223,5 +227,5 @@ const soundtrack=(()=>{
   document.getElementById('mute').click()
   return prefs.mute
  }
- return {track,intensity,cue,init,songs,synth,quickMute,muted:()=>prefs.mute}
+ return {beat:()=>active<0||!ac?1:.7+.65*Math.cos(ac.currentTime*songs[active].bpm*Math.PI/30),track,intensity,cue,init,songs,synth,quickMute,muted:()=>prefs.mute}
 })()

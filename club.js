@@ -18,9 +18,6 @@ const leagues=['Bronce','Plata','Oro','Diamante','Maestro','Leyenda']
 const metals=['#ffac72','#d5ecff','#ffd349','#52f5ff','#cb8aff','#ff727c']
 const stages=['Cielo','Templo','Glaciar','Santuario','Cosmos']
 const landscapes=['sky','temple','frost','shrine','astral']
-const gear={skin:names,pad:['Aqua','Rosa','Oro','Plasma'],trail:['Firma','Cometa','Chispas','Aurora'],world:worlds}
-const cost=(kind,i)=>kind==='skin'&&i>=4?[100,250,500,1000,2500][tier(i)]:20*i
-const owns=(kind,i)=>kind==='world'?level()>i:!i||profile.owned.includes(kind+i)||profile[kind]===i
 const trophies=()=>profile.wins*50
 const division=()=>limits.filter(n=>n<=trophies()).length-1
 const utcWeek=()=>Math.floor((dayOf()+3)/7)
@@ -84,54 +81,6 @@ function club(page,kind='skin'){
  $('backClub').onclick=()=>club('home')
  paintHeroes(hub)
 }
-function preview(kind,i){
- if(kind==='skin')return avatar(i)
- if(kind==='world')return '<img class="scenery" src="'+(art[i]||'sky')+'.webp" alt="">'
- return '<span class="'+kind+'demo" style="--ink:'+colors[i]+'"></span>'
-}
-function catalog(page,kind){
- const bag=page==='bag',total=names.filter((_,i)=>owns('skin',i)).length
- let cards=''
- gear[kind].forEach((name,i)=>{
-  const mine=owns(kind,i),worn=profile[kind]===i
-  if(bag&&!mine)return
-  const label=worn?'✓ Equipado':mine?'Equipar':kind==='world'?'Nivel '+(i+1):cost(kind,i)+' 🪙'
-  const color=kind==='skin'?tones[tier(i)]:colors[i%4]
-  cards+='<button class="card'+(worn?' equipped':'')+'" data-index="'+i+'" style="--accent:'+color+'"><small>'+(kind==='skin'?rarity[tier(i)]+(profile.evolution[i]?' ★'.repeat(profile.evolution[i]):''):['','Base','Estela','Mundo'][Object.keys(gear).indexOf(kind)])+'</small>'+preview(kind,i)+'<strong>'+name+'</strong><span>'+label+'</span></button>'
- })
- hub.innerHTML=title(bag?'Colección':'Tienda')+
- '<button id="openChests">'+chest()+'<span><strong>'+(bag?total+' de 20 personajes':'Cofres y recompensas')+'</strong><small>'+(rewards().some(Boolean)?'Tienes un cofre disponible':'Consigue monedas y fragmentos')+'</small></span>›</button>'+
- '<div class="filters">'+['Personajes','Bases','Estelas','Mundos'].map((n,i)=>'<button aria-pressed="'+(Object.keys(gear)[i]===kind)+'">'+n+'</button>').join('')+'</div><div class="cards">'+cards+'</div>'
- $('openChests').onclick=$('gift').onclick
- hub.querySelectorAll('.filters button').forEach((b,i)=>b.onclick=()=>club(page,Object.keys(gear)[i]))
- for(const card of hub.querySelectorAll('.card'))card.onclick=()=>detail(kind,+card.dataset.index)
-}
-function detail(kind,i){
- const mine=owns(kind,i),price=cost(kind,i),skin=kind==='skin',stars=profile.evolution[i]||0
- const actions=[]
- const change=fn=>{
-  const scroll=hub.scrollTop
-  fn();save();soundtrack.cue('hero');club(section,kind);hub.scrollTop=scroll
- }
- let info=skin?rarity[tier(i)]+' · '+mottos[i]:''
- if(!mine&&kind==='world')info='Se desbloquea en el nivel '+(i+1)
- else if(!mine&&profile.coins<price)info+=' <p>Te faltan '+(price-profile.coins)+' monedas</p>'
- else if(profile[kind]!==i)actions.push([mine?'EQUIPAR':'COMPRAR · '+price,()=>change(()=>{
-  if(!owns(kind,i)){
-   if(profile.coins<price)return
-   profile.coins-=price;profile.owned.push(kind+i)
-  }
-  profile[kind]=i
- })])
- if(mine&&skin){
-  const needed=(stars+1)*5
-  info+='<p>'+(stars===2?'★ ★ Evolución máxima':'Aura '+(stars?'dorada':'turquesa')+' · '+profile.shards+'/'+needed+' ◆')+'</p>'
-  if(stars<2&&profile.shards>=needed)actions.push(['EVOLUCIONAR',()=>change(()=>{profile.shards-=needed;profile.evolution[i]=stars+1})])
- }
- actions.push(['VOLVER',()=>{}])
- modal(gear[kind][i],'<figure class="bigItem">'+preview(kind,i)+'</figure>'+info,actions)
- paintHeroes(panel)
-}
 function chestPage(){
  const titles=['Diario','Victoria','Semanal']
  const hints=['Uno al día · 00:00 UTC','Uno por serie ganada','Una victoria esta semana · Carta nueva']
@@ -182,9 +131,9 @@ function leaguePage(){
 }
 function social(){
  hub.innerHTML=title('Social')+'<div class="profileStrip">'+avatar(profile.skin)+'<strong id="myName"></strong><small>Nivel '+level()+' · '+leagues[division()]+'</small></div><div class="links">'+
- ['Amigos|Rivales, retos y clasificación','Sky Battle|Crear sala, unirme o mirar','Duelo por enlace|Reta a un amigo por WhatsApp','Ranking|Récords y mis partidas','Perfil|Alias y bandera','Progreso en la nube|Guardar o recuperar en otro móvil'].map(s=>'<button><span>'+s.split('|')[0]+'<small>'+s.split('|')[1]+'</small></span>›</button>').join('')+'</div>'
+ ['Amigos|Rivales, retos y clasificación','Sky Battle|Crear sala, unirme o mirar','Duelo|CPU, meta personal o reto por enlace','Ranking|Récords y mis partidas','Perfil|Alias y bandera','Progreso en la nube|Guardar o recuperar en otro móvil'].map(s=>'<button><span>'+s.split('|')[0]+'<small>'+s.split('|')[1]+'</small></span>›</button>').join('')+'</div>'
  $('myName').textContent=alias
- const actions=[openFriends,()=>$('battle').click(),()=>{selected=4;challenge=true;refresh();duel()},()=>ranks(),()=>$('identity').click(),()=>cloudPanel()]
+ const actions=[openFriends,()=>$('battle').click(),()=>{selected=4;cpuLevel=null;challenge=true;refresh();duel()},()=>ranks(),()=>$('identity').click(),()=>cloudPanel()]
  hub.querySelectorAll('.links button').forEach((b,i)=>b.onclick=()=>{if(i!==5&&i!==0)club('home');actions[i]()})
 }
 $('dock').hidden=state!=='menu'
