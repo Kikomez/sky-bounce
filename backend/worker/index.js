@@ -66,12 +66,116 @@ function advance(s,input,event=()=>{}){
 const origin='https://kikomez.github.io'
 const page='<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sky Bounce · Ranking</title><style>body{background:#100747;color:white;font:18px system-ui;margin:8vh auto;width:min(88%,440px)}h1{color:#ffdc46}li{padding:10px;border-bottom:1px solid #5546aa}strong{float:right;color:#75ffff}p a{display:inline;padding:3px;font-size:14px}a{display:block;color:#281346;text-align:center;background:#ffdc46;padding:12px;border-radius:8px;font-weight:bold;text-decoration:none}</style><h1>Sky Bounce</h1><h2>Ranking mundial</h2>'
 const week=d=>Math.floor((d+3)/7)
+// The server replays each immutable input prefix. Only the server closes a round.
+const roomTTL=15*60*1000
+const freshSeries=()=>({id:crypto.randomUUID(),wins:[0,0],ready:[false,false],winner:null,round:0,start:0,log:[],tapes:['',''],points:[0,0],cheers:[null,null]})
+function nextRound(s,now){
+ s.round++
+ s.seed=crypto.getRandomValues(new Uint32Array(1))[0]
+ s.start=now+(s.round===1?5000:8000)
+ s.tapes=['',''];s.points=[0,0]
+}
+function replay(s,index){
+ const r=createRun(1,s.seed)
+ for(const c of atob(s.tapes[index]))advance(r,c.charCodeAt(0))
+ return r
+}
+function settle(s,now){
+ if(!s.start||s.winner!==null||now<s.start+30000)return
+ const a=replay(s,0),b=replay(s,1)
+ if(Math.min(a.tick,b.tick)<1800&&now<s.start+3500+30000)return
+ const diff=a.points-b.points||a.perfects-b.perfects
+ const win=diff===0?null:diff>0?0:1
+ s.log.push({points:s.points,win})
+ if(win!==null)s.wins[win]++
+ if(s.wins.includes(2)){
+  s.winner=s.wins.indexOf(2);s.ready=[false,false];s.finished=now
+ }else nextRound(s,now)
+}
+async function battle(req,db,json){
+ if(req.method!=='POST'||req.headers.get('Origin')!==origin)return json({},403)
+ if(!req.headers.get('Content-Type')?.startsWith('application/json')||Number(req.headers.get('Content-Length'))>5000)return json({},400)
+ const data=await req.json().catch(()=>null)
+ if(!data||typeof data.key!=='string'||!/^[a-f0-9]{64}$/.test(data.key))return json({},400)
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('battle:'+data.key))
+ const id=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
+ const {op,alias,code}=data
+ const stmt=(sql,...args)=>db.prepare(sql).bind(...args)
+ if(op==='records'){
+  const history=await stmt('SELECT champion,opponent,finished,tally,winner=? AS won FROM battle_results WHERE winner=? OR loser=? ORDER BY finished DESC LIMIT 10',id,id,id).all()
+  const top=await stmt('SELECT champion,count(*) AS wins,max(finished) AS recent FROM battle_results GROUP BY winner ORDER BY wins DESC,recent LIMIT 10').all()
+  return json({history:history.results,top:top.results})
+ }
+ const validName=typeof alias==='string'&&/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)
+ const now=Date.now()
+ if(op==='create'){
+  if(!validName)return json({},400)
+  const room=Array.from(crypto.getRandomValues(new Uint8Array(7)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('')
+  const s={...freshSeries(),players:[id],names:[alias],seen:[now,0]}
+  await db.batch([stmt('DELETE FROM battle_rooms WHERE expires<?',now),
+   stmt('INSERT INTO battle_rooms VALUES(?,0,?,?)',room,now+roomTTL,JSON.stringify(s))])
+  return json({code:room})
+ }
+ if(typeof code!=='string'||!/^[A-Z2-9]{7}$/.test(code))return json({},400)
+ for(let tries=0;tries<6;tries++){
+  const row=await stmt('SELECT rev,data FROM battle_rooms WHERE code=? AND expires>?',code,now).first()
+  if(!row)return json({},404)
+  const s=JSON.parse(row.data)
+  let me=op==='watch'?-1:s.players.indexOf(id)
+  if(op==='join'&&me<0){
+   if(s.players.length===2||s.closed)return json({},409)
+   if(!validName)return json({},400)
+   s.players.push(id);s.names.push(alias);me=1
+  }
+  if(me<0&&op!=='watch')return json({},403)
+  const before=s.winner
+  if(me>=0&&!s.closed){
+   s.seen[me]=now
+   if(op==='leave')s.closed=true
+   if(data.id===s.id&&data.round===s.round){
+    if(Number.isInteger(data.emoji)&&data.emoji>=0&&data.emoji<4)s.cheers[me]=[data.emoji,now]
+    if(data.ready&&s.players.length===2&&(!s.round||s.winner!==null)){
+     s.ready[me]=true
+     if(s.ready.every(Boolean)){
+      if(s.winner!==null)Object.assign(s,freshSeries())
+      nextRound(s,now)
+     }
+    }
+    if(s.start&&s.winner===null&&data.inputs&&now>=s.start&&now<=s.start+33500){
+     if(typeof data.inputs!=='string'||data.inputs.length>2400)return json({},400)
+     let raw
+     try{raw=atob(data.inputs)}catch{return json({},400)}
+     if(raw.length>Math.floor((now-s.start)*.06)+18)return json({},400)
+     const old=atob(s.tapes[me])
+     if(raw.length>old.length&&raw.startsWith(old)){
+      s.tapes[me]=data.inputs;s.points[me]=replay(s,me).points
+     }
+    }
+   }
+   if(s.round&&s.winner===null&&now-s.seen[1-me]>20000)s.closed=true
+   if(!s.closed)settle(s,now)
+   const change=stmt('UPDATE battle_rooms SET data=?,rev=rev+1,expires=? WHERE code=? AND rev=?',JSON.stringify(s),now+roomTTL,code,row.rev)
+   let result
+   if(before===null&&s.winner!==null){
+    const w=s.winner
+    const insert=stmt('INSERT OR IGNORE INTO battle_results SELECT ?,?,?,?,?,?,? FROM battle_rooms WHERE code=? AND rev=?',s.id,s.finished,s.players[w],s.players[1-w],s.names[w],s.names[1-w],s.wins[1-w],code,row.rev)
+    result=(await db.batch([insert,change]))[1]
+   }else result=await change.run()
+   if(!result.meta.changes)continue
+  }
+  const {players,...view}=s
+  return json({...view,me,now:Date.now()})
+ }
+ return json({},503)
+}
+
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname
  const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'}
  const json=(data,status=200)=>Response.json(data,{headers,status})
  const db=env.DB,day=dayOf()
  if(req.method==='OPTIONS')return new Response(null,{headers,status:204})
+ if(path==='/battle')return battle(req,db,json)
  const mode=Number(url.searchParams.get('mode')||0)
  if(!Number.isInteger(mode)||!modes[mode])return json({},400)
  const period=({today:'d'+day,week:'w'+week(day)})[url.searchParams.get('period')]||'all'

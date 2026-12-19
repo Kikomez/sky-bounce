@@ -26,3 +26,15 @@ Sirve la raíz con `python3 -m http.server 8000`. La publicación de marcas solo
 El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
 
 Fuente Jersey 10 distribuida con FONT-LICENSE.txt.
+
+## Sky Battle · versión 3.0
+
+Elige Sky Battle, escribe un alias y crea una sala. Comparte el código de siete caracteres o usa uno de los dos enlaces de WhatsApp, uno para competir y otro para mirar. Para jugar se necesitan dos navegadores con identidades distintas. Los espectadores entran con Ver partida. Cuando ambos jugadores pulsan Listo empieza la cuenta atrás.
+
+Cada ronda dura 30 segundos. Gana quien consiga más puntos. En caso de empate se comparan los golpes perfectos y, si coinciden, se repite la ronda. Gana la serie quien consiga dos victorias. Para la revancha deben aceptar los dos. El reloj sigue corriendo si se cambia de pestaña. Durante la partida pulsa dos veces la cruz para salir. Si el servicio detecta que falta un jugador durante más de 20 segundos, se cierra la partida sin conceder una victoria.
+
+La plataforma se mueve con el dedo, el ratón o las flechas. La conexión HTTP sincroniza los movimientos aproximadamente cada 550 ms durante la partida. El rival se reproduce con un margen de un segundo, que puede crecer si la red es lenta. El servidor reconstruye y valida los puntos con el motor compartido. Las reacciones son visibles para los participantes y los espectadores.
+
+Cualquiera con el código puede ver los alias, los movimientos y los resultados de la sala. El juego no captura pantalla, audio ni cámara. La sala caduca tras 15 minutos sin actividad de los jugadores y se limpia al crear nuevas salas. Las series terminadas guardan los alias, el resultado, la fecha y las huellas de los identificadores. El historial muestra las diez últimas series propias y el ranking muestra los diez jugadores con más victorias. La identidad depende del almacenamiento del navegador. La verificación de movimientos no impide la automatización ni el acuerdo entre jugadores.
+
+Las funciones en línea requieren conexión desde GitHub Pages. Para ejecutar las pruebas de las salas con SQLite en memoria usa `cd backend && node battle-test.mjs`.

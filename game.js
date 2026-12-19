@@ -291,7 +291,7 @@ function move(e){
 }
 scene.onpointerdown=scene.onpointermove=move
 onkeydown=e=>{
- if(e.repeat)return
+ if(e.repeat||state==='battle')return
  if(panel.open)return
  if(e.key==='Escape'||e.code==='KeyP')pause()
  else if(e.code==='Space'&&state==='menu'&&document.activeElement===document.body)start()
@@ -345,9 +345,10 @@ function render(t){
   star((a*W+t*4*c)%W,(b*H+t*2*c)%H,c>5?1.6:.6,'#fff')
  }
  ctx.globalAlpha=1
+ if(state==='battle')return
  if(state==='menu'){
-  const unit=Math.min(H/800,W/435),center=W/2,py=.553*H
-  let by=py-unit*(49+47*Math.abs(Math.sin(t*2.35)))
+  const unit=Math.min(H/800,W/435),center=W/2,py=.519*H
+  let by=py-unit*(47+38*Math.abs(Math.sin(t*2.35)))
   for(let i=0;i<10;i++){
    let f=(i/10+t*.8)%1,side=i%2?1:-1
    star(center+side*(52+23*Math.sin(i*8))*unit,py-unit*(12+130*f),unit*(1+Math.sin(f*3)*2),i%3?'#fff5b8':'#6efbff')
