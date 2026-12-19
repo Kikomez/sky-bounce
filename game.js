@@ -99,8 +99,70 @@ function modal(title,body,actions){
  panel.showModal()
 }
 function home(){mode('menu')}
-function ranks(){
- modal('RÉCORDS',scores.length?'En este dispositivo'+scores.map((s,i)=>'<div><b>#'+(i+1)+'</b>'+new Date(s.date).toLocaleDateString('es')+'<b>'+s.points+' pts</b></div>').join(''):'Aún no hay marcas.<br>¡Consigue tu primer rebote!', [['JUGAR',start],['VOLVER',home]])
+const api='https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/scores'
+let started,playerKey,alias=''
+try{playerKey=localStorage.skyKey;alias=localStorage.skyAlias||''}catch{}
+async function requestScore(payload){
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),8000)
+ try{
+  const response=await fetch(api,{signal:controller.signal,credentials:'omit',cache:'no-store',
+   ...(payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})})
+  if(!response.ok)throw Error(response.status)
+  return await response.json()
+ }finally{clearTimeout(timer)}
+}
+function ranks(local=false,note=''){
+ if(typeof local!=='boolean')local=false
+ modal('RANKING','<nav><button id="world">MUNDIAL</button><button id="local">LOCAL</button></nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
+ const rows=$('rows')
+ $('note').textContent=note||(local?'Tus mejores partidas':'Los 10 mejores jugadores')
+ for(const id of ['local','world']){
+  $(id).setAttribute('aria-pressed',local===(id==='local'))
+  $(id).onclick=()=>ranks(id==='local')
+ }
+ function show(list){
+  rows.replaceChildren()
+  if(!list.length)rows.textContent=local?'Aún no tienes marcas.':'¡Sé el primero en puntuar!'
+  list.forEach((s,i)=>{
+   const li=document.createElement('li')
+   for(const value of ['#'+(i+1),local?new Date(s.date).toLocaleDateString('es'):s.alias,s.points+' pts']){
+    const span=document.createElement('span');span.textContent=value;li.append(span)
+   }
+   rows.append(li)
+  })
+ }
+ if(local)return show(scores)
+ rows.textContent='Cargando…'
+ requestScore().then(data=>show(data.rows)).catch(()=>{rows.textContent='Sin conexión. Consulta Local o toca Mundial para reintentar.'})
+}
+function submitForm(run){
+ modal('SUBIR MARCA','<b>'+run.points+' puntos</b><p>Tu alias y tu mejor puntuación serán públicos.</p><label>Alias<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><small id="status" role="status">Usa de 2 a 12 letras, números, _ o -</small>',[['PUBLICAR',()=>{}],['VOLVER',()=>results(run)]])
+ const input=$('alias'),status=$('status'),button=panel.querySelector('footer button')
+ input.value=alias
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}}
+ button.onclick=async()=>{
+  const name=input.value.trim()
+  if(!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(name)){
+   status.textContent='Alias no válido. Usa de 2 a 12 letras, números, _ o -';input.focus();return
+  }
+  playerKey||=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+  alias=name
+  try{localStorage.skyKey=playerKey;localStorage.skyAlias=name}catch{}
+  button.disabled=true;status.textContent='Enviando…'
+  try{
+   const {best,updated}=await requestScore({key:playerKey,alias:name,points:run.points,hits:run.hits,ms:run.ms})
+   if(button.isConnected&&panel.open)ranks(false,(updated?'¡Marca publicada! ':'Tu mejor marca sigue en el ' )+'#'+best.pos+' · '+best.points+' pts')
+  }catch(error){
+   status.textContent=error.message==='400'?'Marca no válida.':'No se pudo enviar. Vuelve a intentarlo.'
+  }finally{button.disabled=false}
+ }
+}
+function results(run){
+ const actions=[['REPETIR',start]]
+ if(run.points&&location.origin==='https://kikomez.github.io')actions.push(['SUBIR MARCA',()=>submitForm(run)])
+ actions.push(['MENÚ',home])
+ modal(run.record?'¡NUEVO RÉCORD!':'FIN DE PARTIDA','<b style="font-size:2em">'+run.points+' pts</b><p>'+run.hits+' rebotes · '+(run.points-run.hits)+' perfectos</p>',actions)
 }
 $('rank').onclick=$('best').onclick=ranks
 $('help').onclick=()=>modal('CÓMO JUGAR','Desliza el dedo, mueve el ratón o usa las flechas para que la pelota no caiga.<p>Cada rebote vale 1 punto. Si golpeas con el centro, ganas 2.</p>Tres perfectos seguidos te dan un escudo de un solo uso.',[['JUGAR',start],['VOLVER',home]])
@@ -114,6 +176,7 @@ $('pause').onclick=pause
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 window.onblur=pause
 function start(){
+ started=performance.now()
  mode('play');points=hits=streak=flash=0;shield=false;trail=[];particles=[]
  x=p=.5;y=.28;vx=vy=0;g=1.2;width=.23;r=.023
  $('score').textContent=0;$('bonus').textContent=''
@@ -129,7 +192,7 @@ function end(){
   try{localStorage.skyScores=JSON.stringify(scores)}catch{}
   refresh()
  }
- modal(record?'¡NUEVO RÉCORD!':'FIN DE PARTIDA','<b style="font-size:2em">'+points+' pts</b><p>'+hits+' rebotes · '+(points-hits)+' perfectos</p>',[['REPETIR',start],['MENÚ',home]])
+ results({record,points,hits,ms:Math.round(performance.now()-started)})
 }
 const clamp=v=>Math.min(1-width/2,Math.max(width/2,v))
 function move(e){

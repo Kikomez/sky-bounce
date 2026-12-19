@@ -1,4 +1,4 @@
-const cacheName='sky-bounce-v1'
+const cacheName='sky-bounce-v2'
 self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','index.html','sky.webp','portrait.webp','pixel.woff2','game.js','style.css','icon.png','small.png','app.webmanifest'])))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('sky-bounce-')&&k!==cacheName).map(k=>caches.delete(k)))))
 self.onfetch=e=>{
