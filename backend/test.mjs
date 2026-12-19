@@ -7,6 +7,7 @@ db.exec(readFileSync('drizzle/0000_scores.sql','utf8'))
 db.exec(readFileSync('drizzle/0001_boards.sql','utf8'))
 db.exec(readFileSync('drizzle/0003_partidas.sql','utf8'))
 db.exec(readFileSync('drizzle/0004_history.sql','utf8'))
+db.exec(readFileSync('drizzle/0006_friends.sql','utf8'))
 const env={DB:{batch:stmts=>stmts.map(s=>s.run()),prepare(q){const stmt=db.prepare(q);return {bind(...v){return {all:()=>({results:stmt.all(...v)}),first:()=>stmt.get(...v),run:()=>stmt.run(...v)}}}}}}
 const call=(mode,data,period='all')=>worker.fetch(new Request('https://test/scores?mode='+mode+'&period='+period,data?{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify(data)}:{}),env)
 db.exec("INSERT INTO scores VALUES('legacy','Legacy',99,1)")
@@ -61,3 +62,11 @@ for(const period of ['today','week','all']){
  assert.ok(rows.every((row,i)=>row.points>0&&(!i||row.points<=rows[i-1].points)))
 }
 console.log('Historial privado y orden OK')
+const change=await worker.fetch(new Request('https://test/battle',{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify({...auth,op:'rename',alias:'Nueva',country:'AR'})}),env)
+assert.equal(change.status,200)
+for(const period of ['today','week','all']){
+ const rows=(await (await call(1,null,period)).json()).rows
+ assert.equal(rows[0].alias,'Nueva')
+ assert.equal(rows[0].country,'AR')
+}
+console.log('Renamed OK')

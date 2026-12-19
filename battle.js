@@ -23,6 +23,10 @@ async function request(payload){
   return await res.json()
  }finally{clearTimeout(timeout)}
 }
+window.socialRequest=request
+window.friendBattle=(target,room)=>{
+ club('home');lobby(room||'',false,target,!!room)
+}
 window.getStats=()=>request({op:'records'})
 function close(){
  if(client?.s?.me>=0&&!client.s.closed){
@@ -38,7 +42,7 @@ function ui(html){
  overlay.innerHTML='<article>'+html+'</article>'
  if($('back'))$('back').onclick=close
 }
-function lobby(code='',watch=false){
+function lobby(code='',watch=false,target,joining=false){
  overlay.style.backgroundImage=''
  if(panel.open)panel.close()
  mode('battle');$('hud').hidden=true
@@ -62,9 +66,9 @@ function lobby(code='',watch=false){
   overlay.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
   $('warn').textContent='Conectando…'
   try{
-   const data=await request({op,code,alias:nick,hero:profile.skin})
+   const data=await request({op,code,alias:nick,hero:profile.skin,target:op==='create'?target:undefined})
    if(token!==generation)return
-   if(op!=='watch'){alias=nick;try{localStorage.skyAlias=nick}catch{};window.dispatchEvent(new Event('sky-save'))}
+   if(op!=='watch'){const changed=alias!==nick;alias=nick;if(changed||!get('skySocial',false))syncPilot();try{localStorage.skyAlias=nick}catch{};window.dispatchEvent(new Event('sky-save'))}
    const c=client={code:data.code||code,watch:op==='watch',s:null,offset:0,round:'',ready:false,emoji:null,miss:0,input:.5,keys:{},remote:[],raw:''}
    view=''
    if(op!=='create')accept(c,data,0)
@@ -73,6 +77,7 @@ function lobby(code='',watch=false){
   }catch(e){
    if(token!==generation)return
    overlay.querySelectorAll('button').forEach(b=>b.disabled=false)
+   if(target||joining){$('warn').textContent='Invitación caducada o rival no disponible.';target=undefined;joining=false;return}
    $('warn').textContent=({'404':'Sala no encontrada o caducada','409':'Sala completa. Pulsa Ver partida para verla.'})[e.message]||'No se pudo conectar. Inténtalo otra vez.'
   }
  }
@@ -80,6 +85,7 @@ function lobby(code='',watch=false){
  $('history').onclick=()=>records(true)
  $('records').onclick=()=>records(false)
  if(watch)enter('watch')
+ else if(target||joining)enter(joining?'join':'create')
 }
 async function records(personal){
  const token=++generation
@@ -131,7 +137,7 @@ function accept(c,s,latency){
 function build(c){
  overlay.style.backgroundImage=view==='live'&&profile.arena?'linear-gradient(#06032857,#06032857),url('+landscapes[profile.arena]+'.webp)':''
  const s=c.s
- if(view==='closed'){ui('<h2>SALA CERRADA</h2><p>Un jugador salió o perdió la conexión.</p><button id="back">MENÚ</button>');return}
+ if(view==='closed'){ui('<h2>SALA CERRADA</h2><p>'+(s.deadline&&s.names.length===1?'El reto ha caducado o se ha rechazado.':'Un jugador salió o perdió la conexión.')+'</p><button id="back">MENÚ</button>');return}
  if(view==='live'){
   overlay.innerHTML='<canvas id="pitch"></canvas><button id="exit" aria-label="Salir de la sala">×</button><button id="liveSound" aria-label="Silenciar"></button><small id="net"></small><div id="emotes"></div>'
   const mute=$('liveSound')
@@ -154,13 +160,13 @@ function build(c){
  const title=ended?(s.winner===s.me?'¡VICTORIA!':c.watch?'FIN DE SERIE':'FIN DE SERIE'):'SALA'
  ui('<h2>'+title+'</h2><p id="players"></p>'+
  (ended?'<b>'+s.wins.join(' – ')+'</b><p id="champ"></p><small>'+s.log.map(v=>v.points.join(' – ')).join('  ·  ')+'</small>':
- '<h2>'+c.code+'</h2><small>Comparte el código y pulsa Listo. Gana quien se lleve dos rondas.</small>')+
+ s.deadline?'<small>Reto privado · '+(s.names.length===1?'Invitación válida durante 60 s':'Pulsa Listo para empezar')+'</small>':'<h2>'+c.code+'</h2><small>Comparte el código y pulsa Listo. Gana quien se lleve dos rondas.</small>')+
  '<small id="signal"></small>'+(c.watch?'<small>Estás viendo la partida</small>':'<button id="ready" class="primary">LISTO</button>')+
  '<div id="links"></div><small id="net"></small><button id="back">SALIR</button>')
  if(ended)$('champ').textContent='Gana '+s.names[s.winner]
  if(!c.watch)$('ready').onclick=()=>{c.ready=true;$('ready').disabled=true}
  for(const watch of [false,true]){
-  if(!watch&&(ended||c.watch||s.names.length===2))continue
+  if(!watch&&(s.deadline||ended||c.watch||s.names.length===2))continue
   const link='https://kikomez.github.io/sky-bounce/#sala='+c.code+(watch?'&ver=1':'')
   const a=document.createElement('a')
   a.href='https://wa.me/?text='+encodeURIComponent((watch?'Mira mi partida':'Juega conmigo')+' en Sky Battle · '+c.code+' '+link)

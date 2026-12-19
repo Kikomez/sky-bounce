@@ -91,3 +91,23 @@ h1{top:11.8%;width:min(81vw,56dvh)}
 @media(prefers-reduced-motion:reduce){#gift.available .chest,.bigItem .avatar,.prize,.treasure,.traildemo:after{animation:none}}
 #recovery{display:block;width:100%;height:6em;font:16px monospace;margin:14px auto;padding:10px;background:#0a0535;color:white;resize:none;user-select:text;touch-action:auto;overflow-wrap:anywhere}
 #copyCode{margin:auto}
+
+#friends{max-width:540px;margin:auto}
+#friends .pass{background:linear-gradient(125deg,#392391,#762abd);border:2px solid #ac8aff;border-radius:15px;padding:12px 4px;margin:10px auto 16px}
+#hub #copyPilot{margin:6px auto 10px;color:#ffe264;font-size:1.24em;letter-spacing:.04em;padding:6px .45em;user-select:text}
+#addPilot,.pilot{display:flex;align-items:center;gap:6px}
+#hub #addPilot input{min-width:0;flex:1;background:#170941;border:2px solid #9375ff;color:white;font:inherit;text-align:center;border-radius:8px;user-select:text;touch-action:auto;padding:8px 0}
+#friends #addPilot button,.pilot button:not(.pilotName){padding:8px;color:#ffe562;min-height:42px}
+#friendMsg{margin-top:8px}
+.pilot{border:2px solid #7864d2;border-radius:10px;padding:9px 7px;background:#221658;margin-top:10px;font-size:min(5.5vw,25px)}
+#hub .pilot .pilotName{display:block;flex:1;min-width:0;text-align:left;background:none;border:none;box-shadow:none;overflow-wrap:anywhere}
+#hub .pilot .avatar{width:1.8em;height:1.8em}
+#hub .pilot .available{color:#74ffd5}
+#versus{width:100%;margin:12px 0;border-spacing:0 6px;font-size:.92em;table-layout:fixed}
+#versus td{background:#342477;overflow-wrap:anywhere;padding:4px}
+#versus td:first-child{text-align:left;width:39%}
+#versus tr:first-child{color:#ffdc48}
+.series{max-height:17dvh;overflow:auto;font-size:.9em}
+#go-social.waiting:after{content:'';position:absolute;top:3px;right:13%;width:11px;height:11px;border:2px solid white;border-radius:50%;background:#ff287e}
+#go-social{position:relative}
+#hub #presence{margin:0 auto;background:none;border:0;box-shadow:none;font-size:.81em;color:#a6fff7;padding:5px}

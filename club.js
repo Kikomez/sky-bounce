@@ -168,7 +168,7 @@ async function refreshLeague(){
   if(!hub.hidden&&!panel.open){
    if(section==='league')leaguePage()
    if(section==='chests')chestPage()
-   $('backClub').onclick=()=>club('home')
+   if(!$('friends'))$('backClub').onclick=()=>club('home')
   }
  }
 }
@@ -182,10 +182,10 @@ function leaguePage(){
 }
 function social(){
  hub.innerHTML=title('Social')+'<div class="profileStrip">'+avatar(profile.skin)+'<strong id="myName"></strong><small>Nivel '+level()+' · '+leagues[division()]+'</small></div><div class="links">'+
- ['Sky Battle|Crear sala, unirme o mirar','Duelo por enlace|Reta a un amigo por WhatsApp','Ranking|Récords y mis partidas','Perfil|Alias y bandera','Progreso en la nube|Guardar o recuperar en otro móvil'].map(s=>'<button><span>'+s.split('|')[0]+'<small>'+s.split('|')[1]+'</small></span>›</button>').join('')+'</div>'
+ ['Amigos|Rivales, retos y clasificación','Sky Battle|Crear sala, unirme o mirar','Duelo por enlace|Reta a un amigo por WhatsApp','Ranking|Récords y mis partidas','Perfil|Alias y bandera','Progreso en la nube|Guardar o recuperar en otro móvil'].map(s=>'<button><span>'+s.split('|')[0]+'<small>'+s.split('|')[1]+'</small></span>›</button>').join('')+'</div>'
  $('myName').textContent=alias
- const actions=[()=>$('battle').click(),()=>{selected=4;challenge=true;refresh();duel()},()=>ranks(),()=>$('identity').click(),()=>cloudPanel()]
- hub.querySelectorAll('.links button').forEach((b,i)=>b.onclick=()=>{if(i!==4)club('home');actions[i]()})
+ const actions=[openFriends,()=>$('battle').click(),()=>{selected=4;challenge=true;refresh();duel()},()=>ranks(),()=>$('identity').click(),()=>cloudPanel()]
+ hub.querySelectorAll('.links button').forEach((b,i)=>b.onclick=()=>{if(i!==5&&i!==0)club('home');actions[i]()})
 }
 $('dock').hidden=state!=='menu'
 $('go-home').setAttribute('aria-current','page')

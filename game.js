@@ -246,7 +246,7 @@ function ranks(period='all'){
  loadPage()
 }
 $('identity').onclick=()=>{
- modal('PERFIL','<p>Tu historial es privado. En el ranking se muestran tus mejores marcas con tu alias, avatar y bandera. Los movimientos se usan para validar el resultado.</p><label>Alias público<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><select id="country" aria-label="Bandera"></select><small id="status" role="status">Los cambios se aplican a tus próximas partidas.</small>',[['GUARDAR',()=>{}],['VOLVER',home]])
+ modal('PERFIL','<p>Tu historial es privado. En el ranking se muestran tus mejores marcas con tu alias, avatar y bandera. Los movimientos se usan para validar el resultado.</p><label>Alias público<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><select id="country" aria-label="Bandera"></select><small id="status" role="status">El alias y la bandera se actualizan también en tus récords al conectar.</small>',[['GUARDAR',()=>{}],['VOLVER',home]])
  const input=$('alias'),status=$('status'),button=panel.querySelector('footer button')
  input.value=alias
  const region=new Intl.DisplayNames(['es'],{type:'region'});for(let c of ['',...'ES MX AR US CO CL PE VE EC UY BO PY CR PA GT CU HN NI DO SV PR BR PT FR IT DE GB CA AU JP IN CN MA CH BE NL SE PL TR IE'.split(' ')])$('country').add(new Option(c?flag(c)+' '+region.of(c):'Sin bandera',c));$('country').value=profile.country
@@ -258,7 +258,7 @@ $('identity').onclick=()=>{
   }
   alias=name;profile.country=$('country').value
   try{localStorage.skyAlias=name}catch{}
-  save();panel.close();home()
+  save();syncPilot();panel.close();home()
  }
 }
 // Store each replay separately so a retry never overwrites a newer run or another tab.

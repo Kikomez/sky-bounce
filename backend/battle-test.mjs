@@ -4,6 +4,8 @@ import worker from './worker/index.js'
 import assert from 'node:assert/strict'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0002_battle.sql','utf8'))
+db.exec(readFileSync('drizzle/0006_friends.sql','utf8'))
+db.exec(readFileSync('drizzle/0001_boards.sql','utf8'))
 const env={DB:{batch:list=>list.map(x=>x.run()),prepare(sql){
  const q=db.prepare(sql)
  return {bind(...v){return {all:()=>({results:q.all(...v)}),first:()=>q.get(...v),run:()=>({meta:q.run(...v)})}}}
@@ -62,3 +64,39 @@ assert.equal((await backup('read',0,'b'.repeat(64))).status,404)
 assert.equal((await backup('save',1)).status,200)
 assert.equal((await (await backup('read')).json()).version,2)
 console.log('Cloud OK')
+const firstPilot=await call('a','friends')
+const secondPilot=await call('b','friends')
+const A=firstPilot.tag,B=secondPilot.tag
+assert.equal(firstPilot.rows.find(r=>r.tag===B).victories,1)
+await call('a','addFriend',{target:B})
+await call('a','acceptFriend',{target:B},403)
+await call('a','create',{target:B},403)
+assert.equal((await call('b','pulse')).pending,1)
+await call('b','acceptFriend',{target:A})
+await call('a','favorite',{target:B,star:true})
+assert.equal((await call('a','friends')).rows.find(r=>r.tag===B).favorite,1)
+assert.equal((await call('b','friends')).rows.find(r=>r.tag===A).favorite,0)
+assert.deepEqual((await call('a','rivalry',{target:B})).streak,[0,1])
+await call('b','rename',{alias:'Luna'})
+assert.equal((await call('a','records')).history[0].opponent,'Luna')
+code=(await call('a','create',{target:B})).code
+assert.equal((await call('b','pulse')).invite.room,code)
+await call('c','join',{},403)
+await call('b','decline',{target:A})
+assert.equal((await call('a')).closed,true)
+code=(await call('a','create',{target:B})).code
+assert.equal((await call('b','join')).me,1)
+assert.equal((await call('b','pulse')).invite,null)
+await call('b','pulse',{busy:true})
+await call('a','create',{target:B},409)
+await call('b','pulse',{invisible:true})
+assert.equal((await call('a','friends')).rows.find(r=>r.tag===B).presence,0)
+await call('b','pulse')
+code=(await call('a','create',{target:B})).code
+now+=61000
+assert.equal((await call('b','pulse')).invite,null)
+assert.equal((await call('a')).closed,true)
+await call('b','join',{},409)
+await call('a','removeFriend',{target:B})
+await call('b','rivalry',{target:A},403)
+console.log('Friends OK')

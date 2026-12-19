@@ -4,6 +4,14 @@
 
 Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
 
+## Amigos · versión 4.1
+
+Abre Social → Amigos para activar las invitaciones en este navegador. Comparte únicamente tu código de jugador de 12 caracteres. El código privado de recuperación permite acceder al perfil completo y nunca debe compartirse. Añade a otro jugador con su código o desde Rivales, donde aparecen las series anteriores de Sky Battle. Ambos deben abrir Amigos para usar las invitaciones.
+
+Cuando acepte, toca ☆ para marcarlo como favorito o su nombre para ver la ficha de rivalidad. La ficha incluye victorias, mejores rachas, récord clásico, trofeos y las últimas 20 series. El ranking de amigos se ordena por trofeos y desempata por récord clásico. La amistad y los favoritos están asociados a la identidad del jugador en el servidor.
+
+Solo los amigos aceptados ven tu disponibilidad. Toca Ocultarme para aparecer sin conexión. Con el juego abierto y visible, el menú consulta los retos cada 7 segundos. Caducan al minuto y no interrumpen partidas. La disponibilidad puede tardar unos segundos en cambiar. El servidor guarda identificadores derivados, código, perfil, último contacto y relaciones. Los favoritos son privados.
+
 ## Colección y ligas · versión 4.0
 
 En Tienda puedes ver los 20 personajes antes de gastar monedas. En Colección puedes equiparlos y desbloquear dos auras con 5 y 10 fragmentos. Los cambios son visuales y no afectan a la física.
@@ -25,7 +33,7 @@ El juego guarda en el navegador los cinco mejores resultados por modo, el nivel,
 
 ## Clasificación
 
-Cada partida individual terminada en GitHub Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Social → Perfil para editar tu alias y bandera para las próximas partidas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
+Cada partida individual terminada en GitHub Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Social → Perfil para editar tu alias y bandera. Al conectar, los cambios también se reflejan en las clasificaciones anteriores de esta identidad sin alterar puntos ni fechas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
 
 Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio, puntuación, semilla y movimientos de la plataforma. El servidor reproduce la partida y descarta los movimientos después de validar. No impide bots ni garantiza una identidad única. Conserva una huella del identificador y el mejor resultado por modo y período, con fecha, avatar, bandera y alias públicos. El primer jugador en alcanzar la marca gana el desempate. Las semanas comienzan el lunes UTC. El histórico clásico incluye las marcas anteriores. Los alias pueden repetirse. Al borrar los datos del navegador se pierde la identidad local.
 
@@ -33,7 +41,7 @@ Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio
 
 Sirve la raíz con `python3 -m http.server 8000`. La publicación de marcas solo se habilita desde el dominio autorizado de GitHub Pages. Antes de publicar una nueva versión ejecuta `node release.mjs X.Y.Z` desde la raíz y confirma los cambios en index.html, version.json y sw.js. En Ayuda se muestra la versión instalada y la hora local de compilación. Si una copia antigua no se actualiza, abre [Buscar actualizaciones](https://kikomez.github.io/sky-bounce/actualizar.html) sin borrar los datos del navegador. La instalación como aplicación y el uso sin conexión requieren una carga completa en HTTPS o localhost.
 
-El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
+El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs && node battle-test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
 
 Fuente Jersey 10 distribuida con FONT-LICENSE.txt.
 

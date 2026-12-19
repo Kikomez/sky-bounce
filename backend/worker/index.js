@@ -92,6 +92,71 @@ function settle(s,now){
   s.winner=s.wins.indexOf(2);s.ready=[false,false];s.finished=now
  }else nextRound(s,now)
 }
+async function community({stmt,id,data,hero,now,json,validName}){
+ const {op,alias,country='',target}=data
+ const tag=id.slice(0,12).toUpperCase()
+ if(!validName||typeof country!=='string'||!/^([A-Z]{2})?$/.test(country))return json({},400)
+ const player=await playerId(data.key)
+ const available=data.invisible?-1:data.busy?0:1
+ // Only explicit edits replace an existing alias, never a delayed score or heartbeat.
+ const edit=op==='rename'?',name=excluded.name,country=excluded.country':''
+ await stmt('INSERT INTO pilots VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET seen=excluded.seen,available=excluded.available,hero=excluded.hero'+edit,id,player,tag,alias,country,hero,now,available).run()
+ if(op==='rename')return json({tag})
+ if(op==='pulse'){
+  const invites=await stmt(`SELECT p.name,p.tag,f.room,f.until_ms-? AS remaining FROM friendships f JOIN pilots p ON p.id=f.host
+   JOIN battle_rooms r ON r.code=f.room WHERE (a=? OR b=?) AND host<>? AND accepted=1 AND until_ms>?
+   AND json_array_length(r.data,'$.players')=1 AND json_extract(r.data,'$.closed') IS NOT 1 LIMIT 1`,now,id,id,id,now).first()
+  const pending=await stmt('SELECT count(*) AS n FROM friendships WHERE (a=? OR b=?) AND sender<>? AND accepted=0',id,id,id).first()
+  return json({invite:invites||null,pending:pending.n})
+ }
+ if(op==='friends'){
+  const rows=await stmt(`WITH matches AS (
+   SELECT loser other,opponent name,finished,1 won,tally FROM battle_results WHERE winner=?1
+   UNION ALL SELECT winner,champion,finished,0,tally FROM battle_results WHERE loser=?1
+  ), rivals AS (SELECT other,name,max(finished) recent,sum(won) victories,count(*) games FROM matches GROUP BY other),
+  links AS (SELECT CASE WHEN a=?1 THEN b ELSE a END other,accepted,sender=?1 outgoing,
+   CASE WHEN a=?1 THEN star_a ELSE star_b END favorite FROM friendships WHERE a=?1 OR b=?1),
+  people AS (SELECT other FROM rivals UNION SELECT other FROM links UNION SELECT ?1)
+  SELECT upper(substr(t.other,1,12)) tag,coalesce(p.name,r.name) name,p.country,p.hero,p.id IS NOT NULL active,
+   l.accepted,l.outgoing,l.favorite,r.recent,r.victories,r.games,
+   CASE WHEN l.accepted THEN CASE WHEN p.available=-1 OR p.seen<?2 THEN 0 WHEN p.available=1 THEN 1 ELSE 2 END END presence,
+   (SELECT count(*) FROM battle_results WHERE winner=t.other)*50 trophies,
+   (SELECT max(points) FROM boards WHERE player=p.player AND mode=0 AND period='all') best
+  FROM people t LEFT JOIN pilots p ON p.id=t.other LEFT JOIN rivals r ON r.other=t.other
+  LEFT JOIN links l ON l.other=t.other ORDER BY l.favorite DESC,l.accepted DESC,r.recent DESC,p.name`,id,now-22000).all()
+  return json({tag,rows:rows.results})
+ }
+ if(typeof target!=='string'||!/^[A-F0-9]{12}$/.test(target)||target===tag)return json({},400)
+ const other=await stmt('SELECT id FROM pilots WHERE tag=?',target).first()
+ if(!other)return json({},404)
+ const [a,b]=[id,other.id].sort()
+ const link=await stmt('SELECT * FROM friendships WHERE a=? AND b=?',a,b).first()
+ if(op==='addFriend'){
+  if(link)return json({},409)
+  const count=await stmt('SELECT count(*) n FROM friendships WHERE sender=? AND accepted=0',id).first()
+  if(count.n>=30)return json({},429)
+  await stmt('INSERT OR IGNORE INTO friendships(a,b,sender) VALUES(?,?,?)',a,b,id).run()
+  return json({ok:true})
+ }
+ if(!link)return json({},403)
+ if(op==='removeFriend')await stmt('DELETE FROM friendships WHERE a=? AND b=?',a,b).run()
+ else if(op==='acceptFriend'&&link.sender!==id)await stmt('UPDATE friendships SET accepted=1 WHERE a=? AND b=? AND sender<>?',a,b,id).run()
+ else if(op==='favorite'&&link.accepted){
+  const star=id===a?'star_a':'star_b'
+  await stmt('UPDATE friendships SET '+star+'=? WHERE a=? AND b=?',data.star?1:0,a,b).run()
+ }else if(op==='decline'&&link.host===other.id&&link.room===data.code){
+  await stmt(`UPDATE battle_rooms SET rev=rev+1,data=json_set(data,'$.closed',json('true')) WHERE code=? AND json_extract(data,'$.reserved')=? AND json_array_length(data,'$.players')=1`,data.code,id).run()
+ }else if(op==='rivalry'&&link.accepted){
+  const games=await stmt('SELECT winner=? AS won,tally,finished FROM battle_results WHERE (winner=? AND loser=?) OR (winner=? AND loser=?) ORDER BY finished DESC,id DESC',id,a,b,b,a).all()
+  const streak=[0,0]
+  let last=-1,n=0
+  for(const g of games.results){
+   n=last===g.won?n+1:1;last=g.won;streak[last]=Math.max(streak[last],n)
+  }
+  return json({streak,games:games.results.slice(0,20)})
+ }else return json({},403)
+ return json({ok:true})
+}
 async function battle(req,db,json){
  if(req.method!=='POST'||req.headers.get('Origin')!==origin)return json({},403)
  if(!req.headers.get('Content-Type')?.startsWith('application/json')||Number(req.headers.get('Content-Length'))>5000)return json({},400)
@@ -103,19 +168,31 @@ async function battle(req,db,json){
  const hero=Number.isInteger(data.hero)&&data.hero>=0&&data.hero<20?data.hero:0
  const stmt=(sql,...args)=>db.prepare(sql).bind(...args)
  if(op==='records'){
-  const history=await stmt('SELECT champion,opponent,finished,tally,winner=? AS won FROM battle_results WHERE winner=? OR loser=? ORDER BY finished DESC LIMIT 10',id,id,id).all()
-  const top=await stmt('SELECT champion,count(*) AS wins,max(finished) AS recent FROM battle_results GROUP BY winner ORDER BY wins DESC,recent LIMIT 10').all()
+  const history=await stmt('SELECT coalesce((SELECT name FROM pilots WHERE id=winner),champion) champion,coalesce((SELECT name FROM pilots WHERE id=loser),opponent) opponent,finished,tally,winner=? AS won FROM battle_results WHERE winner=? OR loser=? ORDER BY finished DESC LIMIT 10',id,id,id).all()
+  const top=await stmt('SELECT coalesce((SELECT name FROM pilots WHERE id=winner),champion) champion,count(*) AS wins,max(finished) AS recent FROM battle_results GROUP BY winner ORDER BY wins DESC,recent LIMIT 10').all()
   const monday=(dayOf()-(dayOf()+3)%7)*86400000
   const stats=await stmt('SELECT count(*) AS wins,count(CASE WHEN finished>=? THEN 1 END) AS weekly FROM battle_results WHERE winner=?',monday,id).first()
   return json({history:history.results,top:top.results,...stats,week:week(dayOf())})
  }
  const validName=typeof alias==='string'&&/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)
  const now=Date.now()
+ if(['friends','pulse','rename','addFriend','acceptFriend','removeFriend','favorite','decline','rivalry'].includes(op))return community({stmt,id,data,hero,now,json,validName})
  if(op==='create'){
   if(!validName)return json({},400)
   const room=Array.from(crypto.getRandomValues(new Uint8Array(7)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('')
   const s={...freshSeries(),players:[id],heroes:[hero],names:[alias],seen:[now,0]}
-  await db.batch([stmt('DELETE FROM battle_rooms WHERE expires<?',now),
+  const extra=[]
+  if(data.target!==undefined){
+   if(typeof data.target!=='string')return json({},400)
+   const peer=await stmt('SELECT id FROM pilots WHERE tag=? AND seen>? AND available=1',data.target,now-22000).first()
+   if(!peer||peer.id===id)return json({},409)
+   const [a,b]=[id,peer.id].sort()
+   const pair=await stmt('SELECT accepted FROM friendships WHERE a=? AND b=?',a,b).first()
+   if(!pair?.accepted)return json({},403)
+   s.reserved=peer.id;s.deadline=now+60000
+   extra.push(stmt('UPDATE friendships SET host=?,room=?,until_ms=? WHERE a=? AND b=? AND accepted=1',id,room,s.deadline,a,b))
+  }
+  await db.batch([...extra,stmt('DELETE FROM battle_rooms WHERE expires<?',now),
    stmt('INSERT INTO battle_rooms VALUES(?,0,?,?)',room,now+roomTTL,JSON.stringify(s))])
   return json({code:room})
  }
@@ -124,8 +201,14 @@ async function battle(req,db,json){
   const row=await stmt('SELECT rev,data FROM battle_rooms WHERE code=? AND expires>?',code,now).first()
   if(!row)return json({},404)
   const s=JSON.parse(row.data)
+  if(s.reserved&&s.players.length===1&&now>s.deadline)s.closed=true
   let me=op==='watch'?-1:s.players.indexOf(id)
   if(op==='join'&&me<0){
+   if(s.reserved){
+    if(s.reserved!==id)return json({},403)
+    const [a,b]=[id,s.players[0]].sort()
+    if(!await stmt('SELECT 1 FROM friendships WHERE a=? AND b=? AND accepted=1 AND room=? AND until_ms>?',a,b,code,now).first())return json({},409)
+   }
    if(s.players.length===2||s.closed)return json({},409)
    if(!validName)return json({},400)
    s.players.push(id);s.names.push(alias);s.heroes??=[0];s.heroes.push(hero);me=1
@@ -166,7 +249,7 @@ async function battle(req,db,json){
    }else result=await change.run()
    if(!result.meta.changes)continue
   }
-  const {players,...view}=s
+  const {players,reserved,...view}=s
   return json({...view,me,now:Date.now()})
  }
  return json({},503)
@@ -210,7 +293,7 @@ export default {async fetch(req,env){
  const legacy=mode===0&&period==='all'?
  " UNION ALL SELECT player,alias,points,achieved,'' AS country,0 AS avatar FROM scores":''
  const base='WITH entries AS (SELECT player,alias,points,achieved,country,avatar FROM boards WHERE mode=? AND period=?'+legacy+'), unique_best AS (SELECT *,row_number() OVER(PARTITION BY player ORDER BY points DESC,achieved) AS n FROM entries), ranked AS (SELECT *,row_number() OVER(ORDER BY points DESC,achieved,player) AS pos,lag(points) OVER(ORDER BY points DESC,achieved,player) AS rival FROM unique_best WHERE n=1) '
- const top=async()=> (await db.prepare(base+'SELECT alias,points,country,avatar FROM ranked WHERE points>0 ORDER BY pos LIMIT 10').bind(mode,period).all()).results
+ const top=async()=> (await db.prepare(base+'SELECT coalesce(p.name,r.alias) alias,r.points,coalesce(p.country,r.country) country,r.avatar FROM ranked r LEFT JOIN pilots p ON p.player=r.player WHERE points>0 ORDER BY pos LIMIT 10').bind(mode,period).all()).results
  if(path==='/'&&req.method==='GET'){
   const rows=await top()
   return new Response(page+'<p>'+modes[mode]+' · <a href="?mode='+mode+'&period=today">Hoy</a> <a href="?mode='+mode+'&period=week">Semana</a> <a href="?mode='+mode+'">Histórico</a></p>'+(rows.length?'<ol>'+rows.map(s=>'<li>'+s.alias+'<strong>'+s.points+' pts</strong></li>').join('')+'</ol>':'<p>¡Consigue el primer puesto!</p>')+'<a href="'+origin+'/sky-bounce/">JUGAR</a>',{headers:{'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"}})
