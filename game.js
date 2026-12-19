@@ -189,39 +189,62 @@ function shop(type='skin',info=''){
 }
 $('shop').onclick=()=>shop()
 const flag=c=>c?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):''
-function ranks(period='all',note='',before=null){
- const local=period==='local',games=period==='games'
- const tabs=['today','week','all','games','local']
- modal('RANKING','<select id="category" aria-label="Modo">'+modes.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')+'</select><nav>'+['Hoy','Semana','Histórico','Partidas','Local'].map((n,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+n+'</button>').join('')+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
- $('category').value=selected
+function ranks(period='all'){
+ const games=period==='games',tabs=['today','week','all','games']
+ modal('RANKING','<select id="category" aria-label="Modo">'+modes.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')+'</select><nav>'+['Hoy','Semana','Histórico','Mis partidas'].map((n,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+n+'</button>').join('')+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
+ const mode=selected,rows=$('rows'),note=$('note')
+ $('category').value=mode
  $('category').onchange=e=>{selected=Number(e.target.value);challenge=selected===4;refresh();ranks(period)}
- const rows=$('rows')
- $('note').textContent=note||(games?'Partidas públicas · Más recientes primero':local?'Tus mejores partidas':'Top 10 · '+(period==='all'?'Mundial':'UTC'))
  panel.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>ranks(tabs[i]))
- function show(list){
-  rows.replaceChildren()
-  if(!list.length)rows.textContent=local?'Aún no tienes marcas.':'¡Sé el primero en puntuar!'
-  list.forEach((s,i)=>{
+ if(games)rows.classList.add('games')
+ note.textContent=games?'Solo tú · Más recientes primero':'Top 10 · Mejor marca por jugador'+(period==='all'?'':' · UTC')
+ function append(list){
+  for(const [i,s] of list.entries()){
    const li=document.createElement('li')
-   for(const value of [games?new Date(s.published).toLocaleDateString('es',{day:'numeric',month:'numeric'}):'#'+(i+1),local?new Date(s.date).toLocaleDateString('es'):icons[s.avatar||0]+flag(s.country)+' '+s.alias,s.points+' pts']){
+   const date=new Date(s.published)
+   const cells=games?[date.toLocaleDateString('es'),date.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})]:['#'+(i+1),icons[s.avatar||0]+flag(s.country)+' '+s.alias]
+   for(const value of [...cells,s.points+' pts']){
     const span=document.createElement('span');span.textContent=value;li.append(span)
    }
    rows.append(li)
-  })
- }
- if(local)return show(scores)
- rows.textContent='Cargando…'
- if(games)rows.classList.add('games')
- requestScore(null,period,selected,before).then(data=>{
-  show(data.rows)
-  if(games&&data.next){
-   const older=document.createElement('button')
-   older.textContent='Ver anteriores';older.onclick=()=>ranks('games','',data.next);rows.after(older)
   }
- }).catch(()=>{rows.textContent='Sin conexión. Consulta Local o toca Histórico para reintentar.'})
+ }
+ const older=document.createElement('button')
+ older.hidden=true;rows.after(older)
+ const cacheKey='skyRecent'+mode
+ async function loadPage(before=null){
+  older.disabled=true
+  try{
+   if(games&&!publishedGame)throw Error()
+   const data=await requestScore(games?{key:playerKey}:null,period,mode,before)
+   if(!rows.isConnected)return
+   if(!before){
+    rows.replaceChildren()
+    if(games)put(cacheKey,data.rows)
+   }
+   append(data.rows)
+   if(!rows.children.length)rows.textContent=games?'Aún no tienes partidas en este modo.':'¡Sé el primero en puntuar!'
+   older.hidden=!data.next
+   older.textContent='Ver anteriores'
+   older.onclick=()=>loadPage(data.next)
+  }catch{
+   if(!before){
+    rows.replaceChildren()
+    if(games){
+     note.textContent='Sin conexión · Guardadas en este navegador'
+     const recent=get(cacheKey,[])
+     append(recent.length?recent:scores.map(s=>({published:s.date,points:s.points})).sort((a,b)=>b.published-a.published))
+     if(!rows.children.length)rows.textContent='No hay partidas guardadas.'
+    }else rows.textContent='No se pudo cargar el ranking.'
+   }
+   older.hidden=false;older.textContent='Reintentar';older.onclick=()=>ranks(period)
+  }finally{older.disabled=false}
+ }
+ rows.textContent='Cargando…'
+ loadPage()
 }
 $('identity').onclick=()=>{
- modal('PERFIL','<p>Cada partida se publica automáticamente con tu alias, avatar y bandera. Los movimientos se usan para validar el resultado.</p><label>Alias público<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><select id="country" aria-label="Bandera"></select><small id="status" role="status">Los cambios se aplican a tus próximas partidas.</small>',[['GUARDAR',()=>{}],['VOLVER',home]])
+ modal('PERFIL','<p>Tu historial es privado. En el ranking se muestran tus mejores marcas con tu alias, avatar y bandera. Los movimientos se usan para validar el resultado.</p><label>Alias público<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><select id="country" aria-label="Bandera"></select><small id="status" role="status">Los cambios se aplican a tus próximas partidas.</small>',[['GUARDAR',()=>{}],['VOLVER',home]])
  const input=$('alias'),status=$('status'),button=panel.querySelector('footer button')
  input.value=alias
  const region=new Intl.DisplayNames(['es'],{type:'region'});for(let c of ['',...'ES MX AR US CO CL PE VE EC UY BO PY CR PA GT CU HN NI DO SV PR BR PT FR IT DE GB CA AU JP IN CN MA CH BE NL SE PL TR IE'.split(' ')])$('country').add(new Option(c?flag(c)+' '+region.of(c):'Sin bandera',c));$('country').value=profile.country
@@ -260,7 +283,7 @@ async function flush(){
   for(const [key,item] of pending){
    try{
     const {best}=await requestScore(item.payload,'all',item.mode)
-    updateNotice(key,'✓ Publicada · Tu mejor marca '+best.points+' pts · #'+best.pos+(best.rival?' · A '+(best.rival-best.points+1)+' del siguiente':''))
+    updateNotice(key,!best.points?'✓ Guardada en Mis partidas':'✓ Guardada · Tu mejor marca '+best.points+' pts · #'+best.pos+(best.rival?' · A '+(best.rival-best.points+1)+' del siguiente':''))
    }catch(error){
     if(error.message!=='400'){
      updateNotice(key,'Pendiente · Reintento automático')
@@ -270,6 +293,7 @@ async function flush(){
     updateNotice(key,'No se pudo validar la partida')
    }
    pending.delete(key)
+   if(panel.open&&item.mode===selected&&document.querySelector('#rows.games'))ranks('games')
    try{localStorage.removeItem(key)}catch{}
   }
  }finally{sending=false}
@@ -280,7 +304,7 @@ function publishRun(r){
  const item={mode:r.mode,payload:{runId,key:playerKey,alias,points:r.points,seed:r.seed,inputs:r.inputs,country:profile.country,avatar:profile.skin}}
  const notice=$('published')
  notice.dataset.key=key
- notice.textContent=alias+' · '+(pending.size||!navigator.onLine?'Pendiente de conexión':'Publicando…')
+ notice.textContent=alias+' · '+(pending.size||!navigator.onLine?'Pendiente de conexión':'Guardando…')
  pending.set(key,item)
  put(key,item)
  flush()
@@ -292,7 +316,7 @@ if(publishedGame){
 }
 function results(r){
  const actions=[['REPETIR',start]]
- if(publishedGame)actions.push(['PARTIDAS',()=>ranks('games')])
+ if(publishedGame)actions.push(['MIS PARTIDAS',()=>ranks('games')])
  actions.push(['MENÚ',home])
  const link='https://kikomez.github.io/sky-bounce/?duelo='+r.points+'&seed='+r.seed+'&modo='+r.mode
  const share=r.points?'<a id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent('¡Te reto a superar '+r.points+' puntos en Sky Bounce! '+link)+'">Retar por WhatsApp ↗</a>':''

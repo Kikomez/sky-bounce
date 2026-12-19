@@ -1,4 +1,4 @@
-const release='3.2.0'
+const release='3.2.1'
 const cacheName='sky-bounce-'+release
 const files=['index.html','sky.webp','portrait.webp','pixel.woff2','game.js','physics.js','music.js','battle.js','ocean.webp','jungle.webp','lava.webp','neon.webp','style.css','icon.png','small.png','app.webmanifest']
 self.oninstall=e=>e.waitUntil((async()=>{

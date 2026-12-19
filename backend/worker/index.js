@@ -169,6 +169,10 @@ async function battle(req,db,json){
  return json({},503)
 }
 
+async function playerId(key){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+}
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname
  const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'}
@@ -183,16 +187,20 @@ export default {async fetch(req,env){
  const legacy=mode===0&&period==='all'?
  " UNION ALL SELECT player,alias,points,achieved,'' AS country,0 AS avatar FROM scores":''
  const base='WITH entries AS (SELECT player,alias,points,achieved,country,avatar FROM boards WHERE mode=? AND period=?'+legacy+'), unique_best AS (SELECT *,row_number() OVER(PARTITION BY player ORDER BY points DESC,achieved) AS n FROM entries), ranked AS (SELECT *,row_number() OVER(ORDER BY points DESC,achieved,player) AS pos,lag(points) OVER(ORDER BY points DESC,achieved,player) AS rival FROM unique_best WHERE n=1) '
- const top=async()=> (await db.prepare(base+'SELECT alias,points,country,avatar FROM ranked ORDER BY pos LIMIT 10').bind(mode,period).all()).results
+ const top=async()=> (await db.prepare(base+'SELECT alias,points,country,avatar FROM ranked WHERE points>0 ORDER BY pos LIMIT 10').bind(mode,period).all()).results
  if(path==='/'&&req.method==='GET'){
   const rows=await top()
   return new Response(page+'<p>'+modes[mode]+' · <a href="?mode='+mode+'&period=today">Hoy</a> <a href="?mode='+mode+'&period=week">Semana</a> <a href="?mode='+mode+'">Histórico</a></p>'+(rows.length?'<ol>'+rows.map(s=>'<li>'+s.alias+'<strong>'+s.points+' pts</strong></li>').join('')+'</ol>':'<p>¡Consigue el primer puesto!</p>')+'<a href="'+origin+'/sky-bounce/">JUGAR</a>',{headers:{'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"}})
  }
  if(path!=='/scores')return json({},404)
- if(req.method==='GET'&&url.searchParams.get('period')==='games'){
+ if(url.searchParams.get('period')==='games'){
+  if(req.method!=='POST'||req.headers.get('Origin')!==origin)return json({},403)
+  if(!req.headers.get('Content-Type')?.startsWith('application/json')||Number(req.headers.get('Content-Length'))>256)return json({},400)
+  const {key}=await req.json().catch(()=>null)||{}
+  if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))return json({},403)
   const cursor=Number(url.searchParams.get('before')||Number.MAX_SAFE_INTEGER)
   if(!Number.isSafeInteger(cursor)||cursor<1)return json({},400)
-  const {results}=await db.prepare('SELECT id,alias,avatar,country,points,published FROM partidas WHERE mode=? AND id<? ORDER BY id DESC LIMIT 11').bind(mode,cursor).all()
+  const {results}=await db.prepare('SELECT id,points,published FROM partidas WHERE player=? AND mode=? AND id<? ORDER BY id DESC LIMIT 11').bind(await playerId(key),mode,cursor).all()
   return json({rows:results.slice(0,10),next:results.length>10?results[9].id:null})
  }
  if(req.method==='GET')return json({rows:await top()})
@@ -211,8 +219,7 @@ export default {async fetch(req,env){
   advance(run,tape.charCodeAt(i))
  }
  if(!run.over||run.points!==points)return json({},400)
- const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
- const player=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+ const player=await playerId(key)
  const now=Date.now()
  // One transaction keeps retries from adding a second result or changing its period.
  const played=mode===5?seed:day
