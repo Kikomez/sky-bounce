@@ -4,14 +4,28 @@ import worker from './worker/index.js'
 import assert from 'node:assert/strict'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_scores.sql','utf8'))
-const env={DB:{prepare(q){const stmt=db.prepare(q);return {all:()=>({results:stmt.all()}),bind(...v){return {first:()=>stmt.get(...v),run:()=>({meta:stmt.run(...v)})}}}}}}
-const call=(data)=>worker.fetch(new Request('https://test/scores',data?{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify(data)}:{}),env)
-const mark={alias:'Ana',key:'a'.repeat(64),points:12,hits:8,ms:12000}
-assert.equal((await call({...mark,points:19})).status,400)
-assert.equal((await call({...mark,alias:'<svg>'})).status,400)
-assert.equal((await (await call(mark)).json()).best.pos,1)
-assert.equal((await (await call({...mark,key:'b'.repeat(64),alias:'Sol'})).json()).best.pos,2)
-assert.equal((await (await call({...mark,points:11})).json()).updated,false)
-assert.equal((await (await call({...mark,points:14})).json()).updated,true)
-assert.deepEqual((await (await call()).json()).rows,[{alias:'Ana',points:14},{alias:'Sol',points:12}])
-console.log('OK')
+db.exec(readFileSync('drizzle/0001_boards.sql','utf8'))
+const env={DB:{batch:stmts=>stmts.map(s=>s.run()),prepare(q){const stmt=db.prepare(q);return {bind(...v){return {all:()=>({results:stmt.all(...v)}),first:()=>stmt.get(...v),run:()=>stmt.run(...v)}}}}}}
+const call=(mode,data,period='all')=>worker.fetch(new Request('https://test/scores?mode='+mode+'&period='+period,data?{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify(data)}:{}),env)
+db.exec("INSERT INTO scores VALUES('legacy','Legacy',99,1)")
+const {createRun,advance,dayOf}=Function(readFileSync('../physics.js','utf8')+';return {createRun,advance,dayOf}')()
+for(let mode=0;mode<6;mode++){
+ const seed=dayOf(),r=createRun(mode,seed)
+ let tape=''
+ while(!r.over){
+  const n=Math.round(255*(r.tick<720?(r.balls[0]?.x??.5):0))
+  tape+=String.fromCharCode(n);advance(r,n)
+ }
+ const mark={alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:1,inputs:btoa(tape)}
+ console.log(mode,r.tick,r.points,r.maxCombo)
+ if(mode===1)assert.equal(r.tick,3600)
+ assert.equal((await call(mode,{...mark,points:r.points+1})).status,400)
+ assert.equal((await call(mode,{...mark,alias:'<svg>'})).status,400)
+ assert.equal((await call(mode,mark)).status,200)
+ assert.equal((await call(mode,mark)).status,200)
+ for(const period of ['today','week','all']){
+  const {rows}=await (await call(mode,null,period)).json()
+  assert.equal(rows.length,mode===0&&period==='all'?2:1)
+  assert.equal(rows.find(s=>s.alias==='Ana').points,r.points)
+ }
+}

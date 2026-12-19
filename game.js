@@ -37,10 +37,10 @@ const ball=[
  'klwggggggggggook','klgggkkgggkkgook','klgggkkgggkkgook','kggggkkgggkkgook','kggrrgggggggrrok',
  'kggggggkkggggobk','.kgggggggggoobk.','.koggggggooobbk.','..kboooooobbsk..','...kkbbssbbkk...','.....kkkkkk.....']
 const palette={k:'#210b43',w:'#fff',l:'#fff79e',g:'#ffcf25',o:'#ff931c',b:'#f15124',s:'#ff9980',r:'#ff7960'}
-function sprite(c,x,y,d){
+function sprite(c,x,y,d,face=false){
  c.save();c.translate(Math.round(x-d/2),Math.round(y-d/2))
- ball.forEach((row,i)=>[...row].forEach((p,j)=>{
-  if(p!=='.'){c.fillStyle=palette[p];c.fillRect(Math.floor(j*d/16),Math.floor(i*d/16),Math.ceil(d/16),Math.ceil(d/16))}
+ ball.forEach((row,i)=>[...(face&&i===10?"kgggggkkkkgggobk":face&&i===11?".kgggggkkggoobk.":row)].forEach((p,j)=>{
+  if(p!=='.'){c.fillStyle=skins[profile.skin][p]||palette[p];c.fillRect(Math.floor(j*d/16),Math.floor(i*d/16),Math.ceil(d/16),Math.ceil(d/16))}
  }))
  c.restore()
 }
@@ -50,14 +50,39 @@ function pad(x,y,w){
  function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
  rect(-20,-1,40,9,'#130737');rect(-22,1,44,5,'#130737')
  rect(-21,1,42,4,'#2885df');rect(-19,0,38,3,'#75ffff')
- rect(-18,0,36,1,'#fff');rect(-19,2,38,2,'#15dfed')
+ rect(-18,0,36,1,'#fff');rect(-19,2,38,2,colors[profile.pad])
  rect(-19,5,38,2,'#4334ac');rect(-14,4,28,2,'#152267')
  for(const i of [-18,15])rect(i,3,3,3,'#70ffff')
  for(let i=-9;i<=9;i+=3)rect(i,4,2,1,'#45eaff')
  rect(-5,0,10,2,'#fffed4')
  ctx.restore()
 }
-let W,H,A,L,state='menu',x,y,p,vx,vy,points,hits,streak,shield,g,r,width,flash=0,trail=[],particles=[],keys={}
+let W,H,A,L,state='menu',keys={},particles=[],run,input=.5,tape='',acc=0,msg='',until=0
+const skins=[{},{g:'#4ceaff',o:'#189de4',l:'#a6ffff',b:'#3850c4'},{g:'#fd83dc',o:'#d449aa',l:'#ffc5ed',b:'#a4299a'},{g:'#99f64b',l:'#ebffa0',o:'#4fb936',b:'#12685b'}]
+const colors=['#15dfed','#ff5eae','#ffbc28','#85ff65']
+const icons=['🟡','🔵','🟣','🟢']
+const worlds=['Espacio','Océano','Selva','Volcán','Neón']
+const art=['','ocean','jungle','lava','neon']
+const items={wide:'Gigante',slow:'Cámara lenta',magnet:'Imán',shield:'Escudo'}
+const hints=['Sobrevive y bate tu récord','Suma puntos durante 60 s','Más rápido y sin ayudas','Salva al menos una pelota','Supera a un amigo','La misma semilla para todos']
+const get=(key,def)=>{try{return JSON.parse(localStorage.getItem(key))??def}catch{return def}}
+const put=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}}
+const profile=get('skyPlayer',{xp:0,coins:0,skin:0,pad:0,trail:0,world:0,owned:[],badges:[],country:'',daily:{}})
+const level=()=>1+Math.floor(profile.xp/100)
+const params=new URLSearchParams(location.search)
+let target=Math.min(99999,Math.max(1,parseInt(params.get('duelo'))||10))
+let selected=params.has('duelo')?4:0
+let challenge=params.has('duelo')
+let duelSeed=Number(params.get('seed'))>>>0||12345
+const invitedMode=Math.max(0,Math.min(5,parseInt(params.get('modo'))||0))
+const scoreKey=()=>selected?'skyScores'+selected:'skyScores'
+function save(){put('skyPlayer',profile);refresh()}
+let backdrop=-1
+function world(n){
+ if(backdrop===n)return
+ backdrop=n
+ document.body.style.backgroundImage=n?'linear-gradient(#0b063333,#0b063333),url('+art[n]+'.webp)':''
+}
 const random=Math.random,stars=Array.from({length:55},()=>[random(),random(),random()*6])
 function resize(){
  W=innerWidth;H=innerHeight;A=Math.min(W,H*1.12);L=(W-A)/2
@@ -66,19 +91,20 @@ function resize(){
 }
 resize();window.onresize=resize
 let scores=[],sound=true,ac
-try{scores=JSON.parse(localStorage.skyScores||'[]');sound=localStorage.skySound!=='off'}catch{}
+try{sound=localStorage.skySound!=='off'}catch{}
 function refresh(){
+ scores=get(scoreKey(),[]);world(profile.world);$('choose').textContent='‹   '+modes[selected].toUpperCase()+'   ›';$('progress').textContent='NV '+level()+'   ·   '+profile.coins+' 🪙   ·   MISIONES'
  $('high').textContent=scores[0]?.points||0
  $('waves').setAttribute('d',sound?'M10 5h1v1h1v4h-1v1h-1zM12 2h1v1h1v2h1v6h-1v2h-1v1h-1v-2h1V4h-1z':'M10 5l2 2 2-2 1 1-2 2 2 2-1 1-2-2-2 2-1-1 2-2-2-2z')
  $('audio').setAttribute('aria-pressed',sound)
 }
 refresh()
-function tone(f,d=.13,delay=0){
+function tone(f,d=.13,delay=0,volume=.23){
  if(!sound||!window.AudioContext)return
  ac??=new AudioContext()
  if(ac.state==='suspended')ac.resume()
  let t=ac.currentTime+delay,o=ac.createOscillator(),v=ac.createGain()
- o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(.23,t);v.gain.exponentialRampToValueAtTime(.001,t+d)
+ o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(volume,t);v.gain.exponentialRampToValueAtTime(.001,t+d)
  o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)
 }
 $('audio').onclick=()=>{sound=!sound;refresh();tone(880);try{localStorage.skySound=sound?'on':'off'}catch{}}
@@ -98,35 +124,85 @@ function modal(title,body,actions){
  })
  panel.showModal()
 }
-function home(){mode('menu')}
+function home(){mode('menu');refresh()}
 const api='https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/scores'
-let started,playerKey,alias=''
+let playerKey,alias=''
 try{playerKey=localStorage.skyKey;alias=localStorage.skyAlias||''}catch{}
-async function requestScore(payload){
+async function requestScore(payload,period='all'){
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),8000)
  try{
-  const response=await fetch(api,{signal:controller.signal,credentials:'omit',cache:'no-store',
+  const response=await fetch(api+'?mode='+selected+'&period='+period,{signal:controller.signal,credentials:'omit',cache:'no-store',
    ...(payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})})
   if(!response.ok)throw Error(response.status)
   return await response.json()
  }finally{clearTimeout(timer)}
 }
-function ranks(local=false,note=''){
- if(typeof local!=='boolean')local=false
- modal('RANKING','<nav><button id="world">MUNDIAL</button><button id="local">LOCAL</button></nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
- const rows=$('rows')
- $('note').textContent=note||(local?'Tus mejores partidas':'Los 10 mejores jugadores')
- for(const id of ['local','world']){
-  $(id).setAttribute('aria-pressed',local===(id==='local'))
-  $(id).onclick=()=>ranks(id==='local')
+function rowsMenu(title,entries,desc='',actions=[['VOLVER',home]]){
+ modal(title,desc+'<div class="list"></div>',actions)
+ for(const [name,info,fn,active] of entries){
+  const button=document.createElement('button'),small=document.createElement('small')
+  button.textContent=name;small.textContent=info;button.append(small)
+  if(active)button.className='active'
+  button.onclick=fn
+  panel.querySelector('.list').append(button)
  }
+}
+function choose(){
+ rowsMenu('MODOS',modes.map((name,i)=>[name,hints[i],()=>{
+  selected=i;challenge=i===4;refresh()
+  if(i===4)duel();else{panel.close();home()}
+ },i===selected]))
+}
+function duel(){
+ modal('DUELO',''+modes[selected===4?0:selected]+' · Supera la marca de tu amigo.<p><label>Objetivo <input type="number" id="goal" value="'+target+'" min="1" max="99999"></label></p>Comparte tu resultado para devolverle el reto.',[['JUGAR',()=>{target=Math.max(1,Math.min(99999,parseInt($('goal').value)||target));start()}],['MODOS',choose]])
+}
+$('choose').onclick=choose
+const badges=['Primer rebote','Fuego ×3','50 puntos','Doble órbita','Duelista']
+function daily(){
+ if(profile.daily.day!==dayOf())profile.daily={day:dayOf(),hits:0,perfects:0,games:0,done:[]}
+ return profile.daily
+}
+const tasks=[['hits',25,'rebotes'],['perfects',10,'perfectos'],['games',3,'partidas con puntos']]
+$('progress').onclick=()=>{
+ const d=daily()
+ modal('NIVEL '+level(),profile.xp%100+' / 100 XP · '+profile.coins+' 🪙<p>Misiones de hoy · +15 🪙 cada una</p>'+tasks.map(([k,n,t])=>'<div>'+t+'<b>'+Math.min(n,d[k])+'/'+n+(d.done.includes(k)?' ✓':'')+'</b></div>').join('')+'<p>Logros</p>'+badges.map((b,i)=>(profile.badges.includes(i)?'★ ':'☆ ')+b).join(' · '),[['TIENDA',()=>shop()],['MENÚ',home]])
+}
+const goods={skin:['Sol','Hielo','Chicle','Lima'],pad:['Aqua','Rosa','Oro','Plasma'],trail:['Luz','Cometa','Chispas','Aurora'],world:worlds}
+function shop(type='skin',info=''){
+ const list=goods[type].map((n,i)=>{
+  const id=type+i,price=20*i,locked=type==='world'&&i>=level()
+  const owned=i===0||type==='world'||profile.owned.includes(id)
+  const label=locked?'Nivel '+(i+1):profile[type]===i?'Equipado':owned?'Equipar':price+' 🪙'
+  return [(type==='skin'?icons[i]+' ':'')+n,label,()=>{
+   if(locked)return shop(type,'Gana XP jugando para desbloquearlo')
+   if(!owned){
+    if(profile.coins<price)return shop(type,'Te faltan '+(price-profile.coins)+' monedas')
+    profile.coins-=price;profile.owned.push(id)
+   }
+   profile[type]=i;save();shop(type)
+  },profile[type]===i]
+ })
+ rowsMenu('TIENDA · '+profile.coins+' 🪙',list,'<nav>'+['Bola','Base','Estela','Mundo'].map((n,i)=>'<button aria-pressed="'+(Object.keys(goods)[i]===type)+'">'+n+'</button>').join('')+'</nav><small>'+info+'</small>')
+ panel.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>shop(Object.keys(goods)[i]))
+}
+$('shop').onclick=()=>shop()
+const flag=c=>c?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):''
+function ranks(period='all',note=''){
+ const local=period==='local'
+ const tabs=['today','week','all','local']
+ modal('RANKING','<select id="category" aria-label="Modo">'+modes.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')+'</select><nav>'+['Hoy','Semana','Histórico','Local'].map((n,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+n+'</button>').join('')+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
+ $('category').value=selected
+ $('category').onchange=e=>{selected=Number(e.target.value);challenge=selected===4;refresh();ranks(period)}
+ const rows=$('rows')
+ $('note').textContent=note||(local?'Tus mejores partidas':'Top 10 · '+(period==='all'?'Mundial':'UTC'))
+ panel.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>ranks(tabs[i]))
  function show(list){
   rows.replaceChildren()
   if(!list.length)rows.textContent=local?'Aún no tienes marcas.':'¡Sé el primero en puntuar!'
   list.forEach((s,i)=>{
    const li=document.createElement('li')
-   for(const value of ['#'+(i+1),local?new Date(s.date).toLocaleDateString('es'):s.alias,s.points+' pts']){
+   for(const value of ['#'+(i+1),local?new Date(s.date).toLocaleDateString('es'):icons[s.avatar||0]+flag(s.country)+' '+s.alias,s.points+' pts']){
     const span=document.createElement('span');span.textContent=value;li.append(span)
    }
    rows.append(li)
@@ -134,12 +210,13 @@ function ranks(local=false,note=''){
  }
  if(local)return show(scores)
  rows.textContent='Cargando…'
- requestScore().then(data=>show(data.rows)).catch(()=>{rows.textContent='Sin conexión. Consulta Local o toca Mundial para reintentar.'})
+ requestScore(null,period).then(data=>show(data.rows)).catch(()=>{rows.textContent='Sin conexión. Consulta Local o toca Histórico para reintentar.'})
 }
 function submitForm(run){
- modal('SUBIR MARCA','<b>'+run.points+' puntos</b><p>Tu alias y tu mejor puntuación serán públicos.</p><label>Alias<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><small id="status" role="status">Usa de 2 a 12 letras, números, _ o -</small>',[['PUBLICAR',()=>{}],['VOLVER',()=>results(run)]])
+ modal('SUBIR MARCA','<b>'+run.points+' puntos</b><p>Se publican alias, marca, avatar y bandera. Enviamos tus movimientos para validar la partida.</p><select id="country" aria-label="Bandera"></select><label> Alias<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><small id="status" role="status">Usa de 2 a 12 letras, números, _ o -</small>',[['PUBLICAR',()=>{}],['VOLVER',()=>results(run)]])
  const input=$('alias'),status=$('status'),button=panel.querySelector('footer button')
  input.value=alias
+ const region=new Intl.DisplayNames(['es'],{type:'region'});for(let c of ['',...'ES MX AR US CO CL PE VE EC UY BO PY CR PA GT CU HN NI DO SV PR BR PT FR IT DE GB CA AU JP IN CN MA CH BE NL SE PL TR IE'.split(' ')])$('country').add(new Option(c?flag(c)+' '+region.of(c):'Sin bandera',c));$('country').value=profile.country
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}}
  button.onclick=async()=>{
   const name=input.value.trim()
@@ -151,24 +228,49 @@ function submitForm(run){
   try{localStorage.skyKey=playerKey;localStorage.skyAlias=name}catch{}
   button.disabled=true;status.textContent='Enviando…'
   try{
-   const {best,updated}=await requestScore({key:playerKey,alias:name,points:run.points,hits:run.hits,ms:run.ms})
-   if(button.isConnected&&panel.open)ranks(false,(updated?'¡Marca publicada! ':'Tu mejor marca sigue en el ' )+'#'+best.pos+' · '+best.points+' pts')
+   profile.country=$('country').value;save()
+   const {best}=await requestScore({key:playerKey,alias:name,points:run.points,seed:run.seed,inputs:run.inputs,country:profile.country,avatar:profile.skin})
+   if(button.isConnected&&panel.open)ranks('all','#'+best.pos+' · '+best.points+' pts · '+(best.rival?'Te faltan '+(best.rival-best.points+1)+' para adelantar':'¡Líder!'))
   }catch(error){
    status.textContent=error.message==='400'?'Marca no válida.':'No se pudo enviar. Vuelve a intentarlo.'
   }finally{button.disabled=false}
  }
 }
-function results(run){
+function results(r){
  const actions=[['REPETIR',start]]
- if(run.points&&location.origin==='https://kikomez.github.io')actions.push(['SUBIR MARCA',()=>submitForm(run)])
+ if(r.points&&location.origin==='https://kikomez.github.io')actions.push(['SUBIR MARCA',()=>submitForm(r)])
  actions.push(['MENÚ',home])
- modal(run.record?'¡NUEVO RÉCORD!':'FIN DE PARTIDA','<b style="font-size:2em">'+run.points+' pts</b><p>'+run.hits+' rebotes · '+(run.points-run.hits)+' perfectos</p>',actions)
+ const link='https://kikomez.github.io/sky-bounce/?duelo='+r.points+'&seed='+r.seed+'&modo='+r.mode
+ const share=r.points?'<a id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent('¡Te reto a superar '+r.points+' puntos en Sky Bounce! '+link)+'">Retar por WhatsApp ↗</a>':''
+ const title=r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):r.record?'¡NUEVO RÉCORD!':'FIN DE PARTIDA'
+ modal(title,'<b style="font-size:1.75em">'+r.points+' pts</b><br>'+r.hits+' rebotes · '+r.perfects+' perfectos<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+share,actions)
 }
-$('rank').onclick=$('best').onclick=ranks
-$('help').onclick=()=>modal('CÓMO JUGAR','Desliza el dedo, mueve el ratón o usa las flechas para que la pelota no caiga.<p>Cada rebote vale 1 punto. Si golpeas con el centro, ganas 2.</p>Tres perfectos seguidos te dan un escudo de un solo uso.',[['JUGAR',start],['VOLVER',home]])
+function end(){
+ mode('end');tone(275,.25);tone(146,.4,.14)
+ const r=run,d=daily(),previous=level()
+ r.inputs=btoa(tape);r.record=r.points>Number($('high').textContent)
+ r.coins=Math.ceil(r.hits/2)+(r.record?5:0);r.prizes=[]
+ if(r.points){
+  scores.push({points:r.points,date:Date.now()});scores.sort((a,b)=>b.points-a.points)
+  put(scoreKey(),scores.slice(0,5))
+  d.games++;d.hits+=r.hits;d.perfects+=r.perfects
+  for(const [k,n,label] of tasks)if(d[k]>=n&&!d.done.includes(k)){
+   d.done.push(k);r.coins+=15;r.prizes.push('✓ '+label)
+  }
+  ;[true,r.maxCombo>=5,r.points>=50,selected===3&&r.tick>=150,r.dueling&&r.points>target].forEach((won,i)=>{
+   if(won&&!profile.badges.includes(i)){profile.badges.push(i);r.prizes.push('★ '+badges[i]);r.coins+=10}
+  })
+  profile.xp+=r.points;profile.coins+=r.coins
+  if(level()>previous)r.prizes.push('Nivel '+level())
+  save()
+ }
+ results(r)
+}
+$('rank').onclick=$('best').onclick=()=>ranks(selected===5?'today':'all')
+$('help').onclick=()=>modal('CÓMO JUGAR','Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Cambia de modo sobre Jugar. Gana monedas y desbloquea mundos cada 100 XP.</p>',[['JUGAR',start],['MENÚ',home]])
 function pause(){
  if(state!=='play')return
- mode('pause');modal('PAUSA',points+' puntos',[['SEGUIR',resume],['SALIR',home]])
+ mode('pause');modal('PAUSA',run.points+' puntos',[['SEGUIR',resume],['SALIR',home]])
 }
 function resume(){mode('play')}
 panel.oncancel=e=>{e.preventDefault();panel.close();state==='pause'?resume():home()}
@@ -176,27 +278,16 @@ $('pause').onclick=pause
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 window.onblur=pause
 function start(){
- started=performance.now()
- mode('play');points=hits=streak=flash=0;shield=false;trail=[];particles=[]
- x=p=.5;y=.28;vx=vy=0;g=1.2;width=.23;r=.023
- $('score').textContent=0;$('bonus').textContent=''
- $('hint').textContent=matchMedia('(pointer:coarse)').matches?'← Desliza para moverte →':'← Mueve el ratón o usa las flechas →'
+ mode('play')
+ run=createRun(selected,selected===5?dayOf():challenge?duelSeed:Math.floor(random()*4294967296))
+ run.dueling=challenge;tape='';acc=until=0;input=.5;particles=[];msg=''
+ $('score').textContent='0';$('bonus').textContent=''
+ $('hint').textContent='← Mueve la base →'
  tone(440);tone(660,.2,.08)
 }
 $('play').onclick=start
-function end(){
- mode('end');tone(275,.25);tone(146,.4,.14)
- let record=points>Number($('high').textContent)
- if(points){
-  scores.push({points,date:Date.now()});scores.sort((a,b)=>b.points-a.points);scores=scores.slice(0,5)
-  try{localStorage.skyScores=JSON.stringify(scores)}catch{}
-  refresh()
- }
- results({record,points,hits,ms:Math.round(performance.now()-started)})
-}
-const clamp=v=>Math.min(1-width/2,Math.max(width/2,v))
 function move(e){
- if(state==='play'&&e.isPrimary&&(e.pointerType!=='touch'||e.buttons))p=clamp((e.clientX-L)/A)
+ if(state==='play'&&e.isPrimary&&(e.pointerType!=='touch'||e.buttons))input=Math.max(0,Math.min(1,(e.clientX-L)/A))
 }
 scene.onpointerdown=scene.onpointermove=move
 onkeydown=e=>{
@@ -207,42 +298,41 @@ onkeydown=e=>{
  else keys[e.code]=true
 }
 onkeyup=e=>keys[e.code]=false
-function rebound(save){
- const delta=(x-p)/width,perfect=Math.abs(delta)<.16
- if(save){shield=false;streak=0;tone(220);$('bonus').textContent='¡SALVADA!'}
- else{
-  hits++;points+=perfect?2:1;streak=perfect?streak+1:0
-  $('score').textContent=points;$('hint').textContent=''
-  $('bonus').textContent=perfect?'¡PERFECTO! +2':''
-  tone(perfect?780+streak*55:490)
-  if(streak===3){
-   shield=true;streak=0;$('bonus').textContent='¡ESCUDO!'
-   tone(1050,.22,.07);tone(1320,.22,.15)
-  }
+function effect(type,b,gain){
+ const r=run,perfect=type==='perfect'
+ msg=type==='save'?'¡Salvada!':type==='item'?items[b.kind]:perfect?'¡Perfecto! +'+gain:'+'+gain
+ until=r.tick+28
+ tone(perfect?770+r.combo%5*60:gain?490:1050)
+ for(let i=0;i<18;i++)particles.push({x:b.x,y:b.y,vx:random()-.5,vy:-random()*.65,life:.46,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
+ if(gain&&r.hits%12===0){
+  world((backdrop+1)%Math.min(5,level()))
+  msg=worlds[backdrop]+' · '+msg
  }
- flash=.46
- const level=Math.min(hits/32,1)
- g=3.15+5*level;width=.23-.08*level
- vy=-Math.sqrt(2*g*(.53+random()*.072))
- const direction=save||Math.abs(delta)<.1?(vx?Math.sign(vx):random()<.5?-1:1):Math.sign(delta)
- vx=direction*(.32+.4*level+.17*random())
- for(let i=0;i<16;i++)particles.push({x,y,vx:random()-.5,vy:-random()*.55,life:.45,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
 }
-function update(dt){
- p=clamp(p+dt*1.25*(Number(!!(keys.ArrowRight||keys.KeyD))-Number(!!(keys.ArrowLeft||keys.KeyA))))
- let old=y
- vy+=g*dt;y+=vy*dt;x+=vx*dt
- if(x<r||x>1-r){x=Math.max(r,Math.min(1-r,x));vx=-vx;tone(340,.08)}
- const floor=.81-r*A/H
- if(old<=floor&&y>=floor){
-  if(Math.abs(x-p)<width/2+r*.7){y=floor;rebound(false)}
-  else if(shield){y=floor;rebound(true)}
+function tick(){
+ const r=run
+ input=Math.min(1,Math.max(0,input+.023*(Number(!!(keys.ArrowRight||keys.KeyD))-Number(!!(keys.ArrowLeft||keys.KeyA)))))
+ const n=Math.round(input*255)
+ tape+=String.fromCharCode(n)
+ advance(r,n,effect)
+ for(const b of r.balls){
+  b.trail??=[];b.trail.push({x:b.x,y:b.y});if(b.trail.length>12)b.trail.shift()
  }
- if(y>1.08)end()
- flash-=dt
- if(flash<=0)$('bonus').textContent=shield?'◆ ESCUDO':streak?'✦ '.repeat(streak):''
- for(let a of particles){a.life-=dt;a.x+=a.vx*dt;a.y+=a.vy*dt;a.vy+=dt*1.8}
+ const tempo=r.fire?7:r.hits>=15?10:14
+ if(r.tick%tempo===0){
+  const step=Math.floor(r.tick/tempo)%16
+  tone([220,330,440,554,494,440,330,294,196,294,392,494,440,392,330,294][step]*(r.fire?2:1),.115,0,.045)
+  if(step%4===0)tone(step<8?110:98,.22,0,.08)
+ }
+ for(const a of particles){a.life-=1/60;a.x+=a.vx/60;a.y+=a.vy/60;a.vy+=.03}
  particles=particles.filter(a=>a.life>0)
+ $('score').textContent=r.points
+ $('bonus').textContent=r.tick<until?msg:r.combo?'✦ ×'+r.combo:''
+ const flags=Object.entries(items).filter(([k])=>r[k]).map(([k,v])=>v+(k==='shield'?'':' '+Math.ceil(r[k]/60)))
+ if(r.fire)flags.unshift('🔥 ×3 · '+Math.ceil(r.fire/60)+' s')
+ const note=selected===1?Math.ceil((3600-r.tick)/60)+' s'+(r.dueling?' · Meta '+(target+1):''):r.dueling?(r.points>target?'¡Superado!':'Meta '+(target+1)):r.tick<90?'← Mueve la base →':modes[selected]
+ $('hint').textContent=note+'\n'+flags.join(' · ')
+ if(r.over)end()
 }
 function star(x,y,s,color){
  ctx.fillStyle=color
@@ -252,12 +342,12 @@ function render(t){
  ctx.clearRect(0,0,W,H)
  for(let [a,b,c] of stars){
   ctx.globalAlpha=.5+.46*Math.sin(t*2+c)
-  star(a*W,b*H,c>5?1.6:.6,'#fff')
+  star((a*W+t*4*c)%W,(b*H+t*2*c)%H,c>5?1.6:.6,'#fff')
  }
  ctx.globalAlpha=1
  if(state==='menu'){
-  const unit=Math.min(H/800,W/435),center=W/2,py=.599*H
-  let by=py-unit*(50+68*Math.abs(Math.sin(t*2.35)))
+  const unit=Math.min(H/800,W/435),center=W/2,py=.553*H
+  let by=py-unit*(49+47*Math.abs(Math.sin(t*2.35)))
   for(let i=0;i<10;i++){
    let f=(i/10+t*.8)%1,side=i%2?1:-1
    star(center+side*(52+23*Math.sin(i*8))*unit,py-unit*(12+130*f),unit*(1+Math.sin(f*3)*2),i%3?'#fff5b8':'#6efbff')
@@ -266,27 +356,46 @@ function render(t){
   pad(center,py,unit*176);ctx.shadowBlur=0
   sprite(ctx,center,by,Math.round(unit*72))
  }else{
-  ctx.fillStyle='#08033638';ctx.fillRect(0,0,W,H)
+  const r=run
+  ctx.fillStyle=r.fire?'#ff3a131c':'#08033638';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#ffffff38'
   if(L>1)for(let i=.17;i<.85;i+=.026)for(let xx of [L,W-L])ctx.fillRect(xx,H*i,2,7)
-  if(shield){ctx.fillStyle='#67fff9';ctx.fillRect(L,H*.85,A,3)}
+  if(r.shield){ctx.fillStyle='#67fff9';ctx.fillRect(L,H*.85,A,3)}
   for(const a of particles){ctx.fillStyle=a.color;ctx.fillRect(L+A*a.x,H*a.y,14*a.life,14*a.life)}
-  for(let [i,a] of trail.entries()){
-   ctx.globalAlpha=i/23;ctx.fillStyle='#ffde40'
-   let size=A*r*i/9;ctx.fillRect(L+a.x*A-size/2,a.y*H-size/2,size,size)
+  if(r.power){
+   const u=r.power,x=L+u.x*A,y=u.y*H
+   ctx.font='bold 17px Pixel, monospace';ctx.textAlign='center'
+   const label=items[u.kind],w=ctx.measureText(label).width+14
+   ctx.fillStyle='#89ffff';ctx.fillRect(x-w/2,y-12,w,24);ctx.fillStyle='#110539';ctx.fillText(label,x,y+5)
   }
-  ctx.globalAlpha=1;pad(L+p*A,H*.81,width*A)
-  sprite(ctx,L+x*A,y*H,Math.round(2*r*A))
+  pad(L+r.p*A,.79*H+.023*A,r.width*A)
+  for(const b of r.balls){
+   for(const [i,a] of (b.trail||[]).entries()){
+    ctx.globalAlpha=i/16
+    const color=r.fire?i%2?'#ff7721':'#fff34d':profile.trail===3?colors[i%4]:['#ffe828','#5cffff','#ff8bef'][profile.trail]
+    const size=A*.023*i/9
+    ctx.fillStyle=color
+    if(profile.trail===2||r.fire)star(L+a.x*A,a.y*H,size/3,color)
+    else ctx.fillRect(L+a.x*A-size/2,a.y*H-size/2,size,size)
+   }
+   ctx.globalAlpha=1
+   ctx.shadowBlur=15;ctx.shadowColor=r.fire?'#ff4c11':'#ffc526'
+   ctx.fillStyle=ctx.shadowColor;ctx.beginPath();ctx.arc(L+b.x*A,b.y*H,.02*A,0,Math.PI*2);ctx.fill()
+   ctx.shadowBlur=0
+   sprite(ctx,L+b.x*A,b.y*H,Math.round(.046*A),b.vy<0||b.y>.7)
+   ctx.shadowBlur=0
+  }
  }
 }
 let last=0
 function frame(ms){
- let dt=Math.min(.05,(ms-last)/1000);last=ms
+ const dt=Math.min(.1,(ms-last)/1000);last=ms
  if(state==='play'){
-  trail.push({x,y});if(trail.length>11)trail.shift()
-  while(dt>0&&state==='play'){let step=Math.min(dt,1/180);update(step);dt-=step}
+  acc+=dt
+  while(acc>=1/60&&state==='play'){acc-=1/60;tick()}
  }
  render(ms/1000);requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
+if(challenge){selected=invitedMode||4;refresh();duel()}
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')

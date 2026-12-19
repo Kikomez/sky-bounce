@@ -1,25 +1,28 @@
-# sky-bounce
+# Sky Bounce
 
-Juego arcade en español para móvil y escritorio. Abre index.html o ejecuta `python3 -m http.server 8000` y visita http://localhost:8000. No requiere compilación.
+[Jugar](https://kikomez.github.io/sky-bounce/) · [Clasificación](https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/)
 
-## Cómo jugar
+Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
 
-Desliza un dedo, mueve el ratón o usa las flechas o A y D. Un rebote suma un punto y un golpe centrado suma dos. Encadena tres golpes centrados para obtener un escudo que evita una caída. Solo puedes guardar un escudo. La plataforma se estrecha y la pelota acelera hasta los 32 rebotes. Pulsa Esc o P para pausar.
+## Modos
 
-Los cinco mejores resultados se guardan en localStorage por navegador y origen. Si el navegador bloquea el almacenamiento, las marcas duran hasta recargar.
+- Clásico termina cuando pierdes la pelota.
+- Contrarreloj permite volver a intentarlo durante 60 segundos.
+- Hardcore aumenta la velocidad y elimina escudos y objetos.
+- Multibola añade una segunda pelota tras 2,5 segundos.
+- Duelo permite fijar un objetivo. Al terminar puedes enviar un enlace por WhatsApp. Quien lo recibe juega por separado con la misma semilla y modalidad de origen. El objetivo es editable. El reto diario usa siempre la semilla del día vigente.
+- Reto diario cambia a medianoche UTC. Los controles de cada jugador influyen en la trayectoria.
 
-## Ranking mundial
+El juego guarda en el navegador los cinco mejores resultados por modo, el nivel, las monedas y los objetos. Cada punto da 1 XP. Se abre un mundo cada 100 XP hasta el nivel 5. Cambia de escenario cada 12 rebotes entre los mundos abiertos. Los logros dan 10 monedas, los récords 5 y cada misión diaria 15.
 
-En la versión de GitHub Pages pulsa Subir marca al terminar y confirma Publicar. El servicio de Sites guarda el alias, la mejor puntuación, la fecha y una huella de un identificador aleatorio del navegador. Se envían también los rebotes y la duración para comprobar la coherencia de la marca. Se muestran los diez primeros y tu posición al enviar. En caso de empate gana quien llegó antes. Los alias pueden repetirse. Borrar los datos del navegador crea una identidad nueva. La validación es básica y no impide todas las trampas.
+## Clasificación
 
-La tabla pública está en https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/ . El servidor es un Worker con D1 alojado aparte. El HTML descargable solo publica desde el dominio autorizado de GitHub Pages.
+Al pulsar Publicar se envían alias, bandera opcional, avatar, identificador aleatorio, puntuación, semilla y movimientos de la plataforma. El servidor reproduce la partida y descarta los movimientos después de validar. No impide bots ni garantiza una identidad única. Conserva una huella del identificador y el mejor resultado por modo y período, con fecha, avatar, bandera y alias públicos. El primer jugador en alcanzar la marca gana el desempate. Las semanas comienzan el lunes UTC. El histórico clásico incluye las marcas anteriores. Los alias pueden repetirse. Al borrar los datos del navegador se pierde la identidad local.
 
-## Publicación
+## Desarrollo
 
-En Settings → Pages, selecciona Deploy from a branch, rama main y carpeta / (root). Guarda los cambios. La publicación desde un repositorio privado requiere un plan compatible. El sitio puede ser público aunque el código sea privado.
+Sirve la raíz con `python3 -m http.server 8000`. La publicación de marcas solo se habilita desde el dominio autorizado de GitHub Pages. Para actualizar la caché cambia la versión en sw.js. La instalación como aplicación y el uso sin conexión requieren una carga completa en HTTPS o localhost.
 
-Con HTTPS puedes instalar el juego desde el navegador o añadirlo a la pantalla de inicio. Después de la primera carga completa funciona sin conexión. Incrementa cacheName en sw.js en cada versión para actualizar los archivos guardados.
+El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
 
-La fuente Jersey 10 se distribuye con su licencia en FONT-LICENSE.txt.
-
-El directorio backend contiene una copia del Worker y su migración SQL. Ejecuta `cd backend && node test.mjs` con Node 24. Los cambios en ese directorio requieren otro despliegue en Sites.
+Fuente Jersey 10 distribuida con FONT-LICENSE.txt.
