@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actualizar Sky Bounce</title>
+<style>
+body{background:#100747;color:white;text-align:center;font:18px/1.5 system-ui;max-width:400px;margin:15vh auto;padding:16px}
+h1{color:#ffdc48}a{color:#74f6ff}button{border:none;background:#ffdc48;border-radius:10px;padding:12px 25px;color:#160842;font-weight:bold;font-size:18px;cursor:pointer}
+</style>
+<h1>Sky Bounce</h1>
+<p id="info" role="status">Comprobando la última versión…</p>
+<button hidden onclick="location.reload()">Reintentar</button>
+<p><a href="./">Volver al juego</a></p>
+<script>
+async function check(){
+ const response=await fetch('./version.json?check='+Date.now(),{cache:'no-store'})
+ if(!response.ok)throw Error()
+ const {version}=await response.json()
+ if(!version)throw Error()
+ if('serviceWorker' in navigator){
+  const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+  if(!reg.installing)await reg.update()
+  const limit=Date.now()+25000
+  while(true){
+   const pipe=new MessageChannel()
+   const actual=await new Promise(resolve=>{
+    pipe.port1.onmessage=e=>resolve(e.data)
+    reg.active?.postMessage('version',[pipe.port2])
+    setTimeout(()=>resolve(null),450)
+   })
+   pipe.port1.close()
+   if(actual===version&&reg.active?.state==='activated')break
+   if(Date.now()>limit)throw Error()
+   await new Promise(resolve=>setTimeout(resolve,300))
+  }
+ }
+ document.getElementById('info').textContent='Versión '+version+' lista. Abriendo el juego…'
+ setTimeout(()=>location.replace('./?v='+encodeURIComponent(version)),750)
+}
+check().catch(()=>{
+ document.getElementById('info').textContent='No se pudo comprobar la actualización. Tu progreso sigue guardado.'
+ document.querySelector('button').hidden=false
+})
+</script>
+</html>

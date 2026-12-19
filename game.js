@@ -323,7 +323,13 @@ function end(){
  publishRun(r)
 }
 $('rank').onclick=$('best').onclick=()=>ranks(selected===5?'today':'all')
-$('help').onclick=()=>modal('CÓMO JUGAR','Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Cambia de modo sobre Jugar. Gana monedas y desbloquea mundos cada 100 XP.</p>',[['JUGAR',start],['MENÚ',home]])
+const build=document.querySelector('meta[name=release]')
+const builtAt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short'}).format(new Date(build.dataset.built))
+$('help').onclick=()=>{
+ const update=location.protocol==='file:'?'':'<a href="./actualizar.html">Buscar actualizaciones</a>'
+ const details='<div class="version"><b>Versión '+build.content+'</b><time datetime="'+build.dataset.built+'">'+builtAt+' · hora local</time>'+update+'</div>'
+ modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Cambia de modo sobre Jugar. Gana monedas y desbloquea mundos cada 100 XP.</p>',[['JUGAR',start],['MENÚ',home]])
+}
 function pause(){
  if(state!=='play')return
  mode('pause');modal('PAUSA',run.points+' puntos',[['SEGUIR',resume],['SALIR',home]])
@@ -450,4 +456,31 @@ function frame(ms){
 }
 requestAnimationFrame(frame)
 if(challenge){selected=invitedMode||4;refresh();duel()}
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ const sw=navigator.serviceWorker
+ let pendingUpdate=false
+ function applyUpdate(){
+  if(pendingUpdate&&!document.hidden&&state==='menu'&&!document.querySelector('dialog[open]')){
+   pendingUpdate=false
+   location.reload()
+  }
+ }
+ function compare(){
+  if(!sw.controller)return
+  const channel=new MessageChannel()
+  channel.port1.onmessage=e=>{
+   channel.port1.close()
+   pendingUpdate=e.data!==build.content
+   applyUpdate()
+  }
+  sw.controller.postMessage('version',[channel.port2])
+ }
+ sw.addEventListener('controllerchange',compare)
+ sw.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+  compare()
+  const check=()=>{if(!document.hidden){applyUpdate();reg.update().catch(()=>{})}}
+  document.addEventListener('visibilitychange',check)
+  setInterval(check,300000)
+  setInterval(()=>{if(pendingUpdate)applyUpdate()},1500)
+ }).catch(()=>{})
+}

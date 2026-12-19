@@ -23,7 +23,7 @@ Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio
 
 ## Desarrollo
 
-Sirve la raíz con `python3 -m http.server 8000`. La publicación de marcas solo se habilita desde el dominio autorizado de GitHub Pages. Para actualizar la caché cambia la versión en sw.js. La instalación como aplicación y el uso sin conexión requieren una carga completa en HTTPS o localhost.
+Sirve la raíz con `python3 -m http.server 8000`. La publicación de marcas solo se habilita desde el dominio autorizado de GitHub Pages. Antes de publicar una nueva versión ejecuta `node release.mjs X.Y.Z` desde la raíz y confirma los cambios en index.html, version.json y sw.js. En Ayuda se muestra la versión instalada y la hora local de compilación. Si una copia antigua no se actualiza, abre [Buscar actualizaciones](https://kikomez.github.io/sky-bounce/actualizar.html) sin borrar los datos del navegador. La instalación como aplicación y el uso sin conexión requieren una carga completa en HTTPS o localhost.
 
 El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
 
