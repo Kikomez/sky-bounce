@@ -189,14 +189,20 @@ export default {async fetch(req,env){
   return new Response(page+'<p>'+modes[mode]+' · <a href="?mode='+mode+'&period=today">Hoy</a> <a href="?mode='+mode+'&period=week">Semana</a> <a href="?mode='+mode+'">Histórico</a></p>'+(rows.length?'<ol>'+rows.map(s=>'<li>'+s.alias+'<strong>'+s.points+' pts</strong></li>').join('')+'</ol>':'<p>¡Consigue el primer puesto!</p>')+'<a href="'+origin+'/sky-bounce/">JUGAR</a>',{headers:{'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"}})
  }
  if(path!=='/scores')return json({},404)
+ if(req.method==='GET'&&url.searchParams.get('period')==='games'){
+  const cursor=Number(url.searchParams.get('before')||Number.MAX_SAFE_INTEGER)
+  if(!Number.isSafeInteger(cursor)||cursor<1)return json({},400)
+  const {results}=await db.prepare('SELECT id,alias,avatar,country,points,published FROM partidas WHERE mode=? AND id<? ORDER BY id DESC LIMIT 11').bind(mode,cursor).all()
+  return json({rows:results.slice(0,10),next:results.length>10?results[9].id:null})
+ }
  if(req.method==='GET')return json({rows:await top()})
  if(req.method!=='POST'||req.headers.get('Origin')!==origin)return json({},403)
  if(!req.headers.get('Content-Type')?.startsWith('application/json')||Number(req.headers.get('Content-Length'))>150000)return json({},400)
- const {alias,points,key,seed,inputs,country,avatar}=await req.json().catch(()=>null)||{}
- if(typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||
+ const {alias,points,key,seed,inputs,country,avatar,runId=crypto.randomUUID()}=await req.json().catch(()=>null)||{}
+ if(typeof runId!=='string'||!/^[0-9a-f-]{32,36}$/.test(runId)||typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||
  typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)||typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
  !Number.isInteger(avatar)||avatar<0||avatar>3||!Number.isInteger(seed)||seed<0||seed>4294967295||
- (mode===5&&seed!==day)||typeof inputs!=='string'||inputs.length>144000||!Number.isSafeInteger(points)||points<1)return json({},400)
+ (mode===5&&(seed>day||seed<19000))||typeof inputs!=='string'||inputs.length>144000||!Number.isSafeInteger(points)||points<0)return json({},400)
  let tape
  try{tape=atob(inputs)}catch{return json({},400)}
  const run=createRun(mode,seed)
@@ -208,7 +214,13 @@ export default {async fetch(req,env){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
  const player=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
  const now=Date.now()
- await db.batch(['all','d'+day,'w'+week(day)].map(tag=>db.prepare('INSERT INTO boards VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(mode,period,player) DO UPDATE SET alias=excluded.alias,points=excluded.points,achieved=excluded.achieved,country=excluded.country,avatar=excluded.avatar WHERE excluded.points>boards.points').bind(mode,tag,player,alias,points,now,country,avatar)))
+ // One transaction keeps retries from adding a second result or changing its period.
+ const played=mode===5?seed:day
+ const writes=['all','d'+played,'w'+week(played)].map(tag=>db.prepare(
+  'INSERT INTO boards SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM partidas WHERE player=? AND run_id=?) ON CONFLICT(mode,period,player) DO UPDATE SET alias=excluded.alias,points=excluded.points,achieved=excluded.achieved,country=excluded.country,avatar=excluded.avatar WHERE excluded.points>boards.points'
+ ).bind(mode,tag,player,alias,points,now,country,avatar,player,runId))
+ writes.push(db.prepare('INSERT OR IGNORE INTO partidas(player,run_id,mode,alias,avatar,country,points,published) VALUES(?,?,?,?,?,?,?,?)').bind(player,runId,mode,alias,avatar,country,points,now))
+ await db.batch(writes)
  const best=await db.prepare(base+'SELECT points,pos,rival FROM ranked WHERE player=?').bind(mode,period,player).first()
  return json({best})
 }}

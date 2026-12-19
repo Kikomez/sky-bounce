@@ -17,7 +17,9 @@ El juego guarda en el navegador los cinco mejores resultados por modo, el nivel,
 
 ## Clasificación
 
-Al pulsar Publicar se envían alias, bandera opcional, avatar, identificador aleatorio, puntuación, semilla y movimientos de la plataforma. El servidor reproduce la partida y descarta los movimientos después de validar. No impide bots ni garantiza una identidad única. Conserva una huella del identificador y el mejor resultado por modo y período, con fecha, avatar, bandera y alias públicos. El primer jugador en alcanzar la marca gana el desempate. Las semanas comienzan el lunes UTC. El histórico clásico incluye las marcas anteriores. Los alias pueden repetirse. Al borrar los datos del navegador se pierde la identidad local.
+Cada partida individual terminada en GitHub Pages se publica por defecto, incluso si termina con cero puntos. En el menú, toca Marcas públicas para editar tu alias y bandera para las próximas partidas. Ranking → Partidas muestra los resultados públicos por modo. Las demás tablas mantienen el mejor resultado por jugador. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
+
+Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio, puntuación, semilla y movimientos de la plataforma. El servidor reproduce la partida y descarta los movimientos después de validar. No impide bots ni garantiza una identidad única. Conserva una huella del identificador y el mejor resultado por modo y período, con fecha, avatar, bandera y alias públicos. El primer jugador en alcanzar la marca gana el desempate. Las semanas comienzan el lunes UTC. El histórico clásico incluye las marcas anteriores. Los alias pueden repetirse. Al borrar los datos del navegador se pierde la identidad local.
 
 ## Desarrollo
 

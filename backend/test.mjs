@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_scores.sql','utf8'))
 db.exec(readFileSync('drizzle/0001_boards.sql','utf8'))
+db.exec(readFileSync('drizzle/0003_partidas.sql','utf8'))
 const env={DB:{batch:stmts=>stmts.map(s=>s.run()),prepare(q){const stmt=db.prepare(q);return {bind(...v){return {all:()=>({results:stmt.all(...v)}),first:()=>stmt.get(...v),run:()=>stmt.run(...v)}}}}}}
 const call=(mode,data,period='all')=>worker.fetch(new Request('https://test/scores?mode='+mode+'&period='+period,data?{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify(data)}:{}),env)
 db.exec("INSERT INTO scores VALUES('legacy','Legacy',99,1)")
@@ -16,7 +17,7 @@ for(let mode=0;mode<6;mode++){
   const n=Math.round(255*(r.tick<720?(r.balls[0]?.x??.5):0))
   tape+=String.fromCharCode(n);advance(r,n)
  }
- const mark={alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:1,inputs:btoa(tape)}
+ const mark={runId:crypto.randomUUID(),alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:1,inputs:btoa(tape)}
  console.log(mode,r.tick,r.points,r.maxCombo)
  if(mode===1)assert.equal(r.tick,3600)
  assert.equal((await call(mode,{...mark,points:r.points+1})).status,400)
@@ -29,3 +30,16 @@ for(let mode=0;mode<6;mode++){
   assert.equal(rows.find(s=>s.alias==='Ana').points,r.points)
  }
 }
+const games=async()=> (await (await call(0,null,'games')).json()).rows
+assert.equal((await games()).length,1)
+const zero=createRun(0,42)
+while(!zero.over)advance(zero,0)
+assert.equal(zero.points,0)
+const mark={alias:'Ana',key:'a'.repeat(64),points:0,seed:42,country:'ES',avatar:1,inputs:btoa('\0'.repeat(zero.tick))}
+for(let i=0;i<11;i++)assert.equal((await call(0,{...mark,runId:crypto.randomUUID()})).status,200)
+const page=await (await call(0,null,'games')).json()
+assert.equal(page.rows.length,10)
+assert.equal(page.rows[0].points,0)
+assert.equal((await (await call(0,null,'games&before='+page.next)).json()).rows.length,2)
+assert.ok((await (await call(0)).json()).rows.find(s=>s.alias==='Ana').points>0)
+console.log('Reintentos, paginación y récord conservado OK')

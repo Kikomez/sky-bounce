@@ -99,7 +99,7 @@ function refresh(){
 refresh()
 soundtrack.init()
 function mode(s){
- state=s;keys={}
+ state=s;keys={};publicName()
  soundtrack.track(s==='menu'||s==='battle'?0:s==='play'?backdrop+1:-1)
  $('menu').hidden=s!=='menu';$('hud').hidden=s==='menu'
  $('pause').hidden=s!=='play';$('help').hidden=s!=='menu';$('best').disabled=s!=='menu'
@@ -119,11 +119,21 @@ function home(){mode('menu');refresh()}
 const api='https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/scores'
 let playerKey,alias=''
 try{playerKey=localStorage.skyKey;alias=localStorage.skyAlias||''}catch{}
-async function requestScore(payload,period='all'){
+const publishedGame=location.origin==='https://kikomez.github.io'
+const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+if(!/^[a-f0-9]{64}$/.test(playerKey||''))playerKey=randomId()
+if(!alias)alias='Sky'+randomId().slice(0,6).toUpperCase()
+try{localStorage.skyKey=playerKey;localStorage.skyAlias=alias}catch{}
+function publicName(){
+ $('publicName').textContent=alias+' ✎'
+ $('identity').hidden=!publishedGame||state!=='menu'
+}
+publicName()
+async function requestScore(payload,period='all',mode=selected,before=null){
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),8000)
  try{
-  const response=await fetch(api+'?mode='+selected+'&period='+period,{signal:controller.signal,credentials:'omit',cache:'no-store',
+  const response=await fetch(api+'?mode='+mode+'&period='+period+(before?'&before='+before:''),{signal:controller.signal,credentials:'omit',cache:'no-store',
    ...(payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})})
   if(!response.ok)throw Error(response.status)
   return await response.json()
@@ -179,21 +189,21 @@ function shop(type='skin',info=''){
 }
 $('shop').onclick=()=>shop()
 const flag=c=>c?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):''
-function ranks(period='all',note=''){
- const local=period==='local'
- const tabs=['today','week','all','local']
- modal('RANKING','<select id="category" aria-label="Modo">'+modes.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')+'</select><nav>'+['Hoy','Semana','Histórico','Local'].map((n,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+n+'</button>').join('')+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
+function ranks(period='all',note='',before=null){
+ const local=period==='local',games=period==='games'
+ const tabs=['today','week','all','games','local']
+ modal('RANKING','<select id="category" aria-label="Modo">'+modes.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')+'</select><nav>'+['Hoy','Semana','Histórico','Partidas','Local'].map((n,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+n+'</button>').join('')+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
  $('category').value=selected
  $('category').onchange=e=>{selected=Number(e.target.value);challenge=selected===4;refresh();ranks(period)}
  const rows=$('rows')
- $('note').textContent=note||(local?'Tus mejores partidas':'Top 10 · '+(period==='all'?'Mundial':'UTC'))
+ $('note').textContent=note||(games?'Partidas públicas · Más recientes primero':local?'Tus mejores partidas':'Top 10 · '+(period==='all'?'Mundial':'UTC'))
  panel.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>ranks(tabs[i]))
  function show(list){
   rows.replaceChildren()
   if(!list.length)rows.textContent=local?'Aún no tienes marcas.':'¡Sé el primero en puntuar!'
   list.forEach((s,i)=>{
    const li=document.createElement('li')
-   for(const value of ['#'+(i+1),local?new Date(s.date).toLocaleDateString('es'):icons[s.avatar||0]+flag(s.country)+' '+s.alias,s.points+' pts']){
+   for(const value of [games?new Date(s.published).toLocaleDateString('es',{day:'numeric',month:'numeric'}):'#'+(i+1),local?new Date(s.date).toLocaleDateString('es'):icons[s.avatar||0]+flag(s.country)+' '+s.alias,s.points+' pts']){
     const span=document.createElement('span');span.textContent=value;li.append(span)
    }
    rows.append(li)
@@ -201,40 +211,93 @@ function ranks(period='all',note=''){
  }
  if(local)return show(scores)
  rows.textContent='Cargando…'
- requestScore(null,period).then(data=>show(data.rows)).catch(()=>{rows.textContent='Sin conexión. Consulta Local o toca Histórico para reintentar.'})
+ if(games)rows.classList.add('games')
+ requestScore(null,period,selected,before).then(data=>{
+  show(data.rows)
+  if(games&&data.next){
+   const older=document.createElement('button')
+   older.textContent='Ver anteriores';older.onclick=()=>ranks('games','',data.next);rows.after(older)
+  }
+ }).catch(()=>{rows.textContent='Sin conexión. Consulta Local o toca Histórico para reintentar.'})
 }
-function submitForm(run){
- modal('SUBIR MARCA','<b>'+run.points+' puntos</b><p>Se publican alias, marca, avatar y bandera. Enviamos tus movimientos para validar la partida.</p><select id="country" aria-label="Bandera"></select><label> Alias<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><small id="status" role="status">Usa de 2 a 12 letras, números, _ o -</small>',[['PUBLICAR',()=>{}],['VOLVER',()=>results(run)]])
+$('identity').onclick=()=>{
+ modal('PERFIL','<p>Cada partida se publica automáticamente con tu alias, avatar y bandera. Los movimientos se usan para validar el resultado.</p><label>Alias público<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><select id="country" aria-label="Bandera"></select><small id="status" role="status">Los cambios se aplican a tus próximas partidas.</small>',[['GUARDAR',()=>{}],['VOLVER',home]])
  const input=$('alias'),status=$('status'),button=panel.querySelector('footer button')
  input.value=alias
  const region=new Intl.DisplayNames(['es'],{type:'region'});for(let c of ['',...'ES MX AR US CO CL PE VE EC UY BO PY CR PA GT CU HN NI DO SV PR BR PT FR IT DE GB CA AU JP IN CN MA CH BE NL SE PL TR IE'.split(' ')])$('country').add(new Option(c?flag(c)+' '+region.of(c):'Sin bandera',c));$('country').value=profile.country
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}}
- button.onclick=async()=>{
+ button.onclick=()=>{
   const name=input.value.trim()
   if(!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(name)){
-   status.textContent='Alias no válido. Usa de 2 a 12 letras, números, _ o -';input.focus();return
+   status.textContent='Usa de 2 a 12 letras, números, _ o -';input.focus();return
   }
-  playerKey||=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
-  alias=name
-  try{localStorage.skyKey=playerKey;localStorage.skyAlias=name}catch{}
-  button.disabled=true;status.textContent='Enviando…'
-  try{
-   profile.country=$('country').value;save()
-   const {best}=await requestScore({key:playerKey,alias:name,points:run.points,seed:run.seed,inputs:run.inputs,country:profile.country,avatar:profile.skin})
-   if(button.isConnected&&panel.open)ranks('all','#'+best.pos+' · '+best.points+' pts · '+(best.rival?'Te faltan '+(best.rival-best.points+1)+' para adelantar':'¡Líder!'))
-  }catch(error){
-   status.textContent=error.message==='400'?'Marca no válida.':'No se pudo enviar. Vuelve a intentarlo.'
-  }finally{button.disabled=false}
+  alias=name;profile.country=$('country').value
+  try{localStorage.skyAlias=name}catch{}
+  save();panel.close();home()
  }
+}
+// Store each replay separately so a retry never overwrites a newer run or another tab.
+const prefix='skyPending:',pending=new Map()
+let sending=false,retry
+function restorePending(){
+ try{
+  for(const key of Object.keys(localStorage)){
+   if(!key.startsWith(prefix)||pending.has(key))continue
+   const item=get(key,null)
+   if(item?.payload?.key===playerKey&&Number.isInteger(item.mode))pending.set(key,item)
+  }
+ }catch{}
+}
+function updateNotice(key,message){
+ const notice=$('published')
+ if(notice?.dataset.key===key)notice.textContent=message
+}
+async function flush(){
+ if(!publishedGame||sending)return
+ sending=true
+ clearTimeout(retry)
+ try{
+  for(const [key,item] of pending){
+   try{
+    const {best}=await requestScore(item.payload,'all',item.mode)
+    updateNotice(key,'✓ Publicada · Tu mejor marca '+best.points+' pts · #'+best.pos+(best.rival?' · A '+(best.rival-best.points+1)+' del siguiente':''))
+   }catch(error){
+    if(error.message!=='400'){
+     updateNotice(key,'Pendiente · Reintento automático')
+     retry=setTimeout(flush,15000)
+     break
+    }
+    updateNotice(key,'No se pudo validar la partida')
+   }
+   pending.delete(key)
+   try{localStorage.removeItem(key)}catch{}
+  }
+ }finally{sending=false}
+}
+function publishRun(r){
+ if(!publishedGame)return
+ const runId=randomId().slice(0,32),key=prefix+runId
+ const item={mode:r.mode,payload:{runId,key:playerKey,alias,points:r.points,seed:r.seed,inputs:r.inputs,country:profile.country,avatar:profile.skin}}
+ const notice=$('published')
+ notice.dataset.key=key
+ notice.textContent=alias+' · '+(pending.size||!navigator.onLine?'Pendiente de conexión':'Publicando…')
+ pending.set(key,item)
+ put(key,item)
+ flush()
+}
+if(publishedGame){
+ restorePending();flush()
+ window.addEventListener('online',flush)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()})
 }
 function results(r){
  const actions=[['REPETIR',start]]
- if(r.points&&location.origin==='https://kikomez.github.io')actions.push(['SUBIR MARCA',()=>submitForm(r)])
+ if(publishedGame)actions.push(['PARTIDAS',()=>ranks('games')])
  actions.push(['MENÚ',home])
  const link='https://kikomez.github.io/sky-bounce/?duelo='+r.points+'&seed='+r.seed+'&modo='+r.mode
  const share=r.points?'<a id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent('¡Te reto a superar '+r.points+' puntos en Sky Bounce! '+link)+'">Retar por WhatsApp ↗</a>':''
  const title=r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):r.record?'¡NUEVO RÉCORD!':'FIN DE PARTIDA'
- modal(title,'<b style="font-size:1.75em">'+r.points+' pts</b><br>'+r.hits+' rebotes · '+r.perfects+' perfectos<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+share,actions)
+ modal(title,'<b style="font-size:1.75em">'+r.points+' pts</b><br>'+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
 }
 function end(){
  mode('end')
@@ -257,6 +320,7 @@ function end(){
   save()
  }
  results(r)
+ publishRun(r)
 }
 $('rank').onclick=$('best').onclick=()=>ranks(selected===5?'today':'all')
 $('help').onclick=()=>modal('CÓMO JUGAR','Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Cambia de modo sobre Jugar. Gana monedas y desbloquea mundos cada 100 XP.</p>',[['JUGAR',start],['MENÚ',home]])
