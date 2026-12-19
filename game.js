@@ -75,7 +75,7 @@ const icons=['🟡','🔵','🟣','🟢','🐱','🐸','🐼','🐥','🦇','�
 const worlds=['Espacio','Océano','Selva','Volcán','Neón']
 const art=['','ocean','jungle','lava','neon']
 const items={wide:'Gigante',slow:'Cámara lenta',magnet:'Imán',shield:'Escudo'}
-const hints=['Sobrevive y bate tu récord','Suma puntos durante 60 s','Más rápido y sin ayudas','Salva al menos una pelota','Supera a un amigo','La misma semilla para todos']
+const hints=['Sobrevive y bate tu récord','Suma puntos durante 60 s','Más rápido y sin ayudas','Salva al menos una pelota','Supera a un amigo','La misma semilla para todos','Obstáculos desde 10 pts · Supera el impacto y gana +3']
 const get=(key,def)=>{try{return JSON.parse(localStorage.getItem(key))??def}catch{return def}}
 const put=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}}
 const profile=get('skyPlayer',{xp:0,coins:0,skin:0,pad:0,trail:0,world:0,owned:[],badges:[],country:'',daily:{}})
@@ -85,7 +85,7 @@ let target=Math.min(99999,Math.max(1,parseInt(params.get('duelo'))||10))
 let selected=params.has('duelo')?4:0
 let challenge=params.has('duelo')
 let duelSeed=Number(params.get('seed'))>>>0||12345
-const invitedMode=Math.max(0,Math.min(5,parseInt(params.get('modo'))||0))
+const invitedMode=Math.max(0,Math.min(modes.length-1,parseInt(params.get('modo'))||0))
 const scoreKey=()=>selected?'skyScores'+selected:'skyScores'
 function save(){put('skyPlayer',profile);refresh();window.dispatchEvent(new Event('sky-save'))}
 let backdrop=-1
@@ -104,7 +104,7 @@ function resize(){
 resize();window.onresize=resize
 let scores=[]
 function refresh(){
- scores=get(scoreKey(),[]);world(profile.world);$('choose').textContent='‹   '+modes[selected].toUpperCase()+'   ›';$('progress').textContent='NV '+level()+'   ·   '+profile.coins+' 🪙   ·   MISIONES'
+ scores=get(scoreKey(),[]);world(profile.world);$('choose').textContent='MODO · '+modes[selected].toUpperCase()+'  ▾';$('progress').textContent='NV '+level()+'   ·   '+profile.coins+' 🪙   ·   MISIONES'
  $('high').textContent=scores[0]?.points||0
 }
 refresh()
@@ -146,7 +146,8 @@ if(!alias)alias='Sky'+randomId().slice(0,6).toUpperCase()
 try{localStorage.skyKey=playerKey;localStorage.skyAlias=alias}catch{}
 function publicName(){
  $('publicName').textContent=alias+' ✎'
- $('identity').hidden=!publishedGame||state!=='menu'
+ $('identity').querySelector('span').textContent=/^Sky[A-F0-9]{6}$/.test(alias)?'Elige tu nombre':'Editar nombre'
+ $('identity').hidden=state!=='menu'
 }
 publicName()
 async function requestScore(payload,period='all',mode=selected,before=null){
@@ -201,6 +202,7 @@ function ranks(period='all'){
   'M0 0h3l10 10 2-2 1 2-2 2 2 2-2 2-2-2-2 2-2-1 2-2L0 3zm16 0v3l-5 5-3-3 5-5zM5 8l3 3-2 2 2 2-2 1-2-2-2 2-2-2 2-2-2-2 1-2 2 2z',
   'M7 0h2v3h2v2h5v2h-2v2h-2v3h1v3h-2v-1H9v-1H7v1H5v1H3v-3h1V9H2V7H0V5h5V3h2z'
  ]
+ glyphs.push('M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3zM7 4h2v2h2v1h1v2h-1v1H9v2H7v-2H5V9H4V7h1V6h2z')
  const choices=modes.map((name,i)=>'<button aria-pressed="'+(selected===i)+'"><svg aria-hidden="true" viewBox="0 0 16 16"><path fill-rule="evenodd" d="'+glyphs[i]+'"/></svg>'+name+'</button>').join('')
  const periods=['Hoy','Semana','Histórico','Mis partidas'].map((name,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+name+'</button>').join('')
  modal('RANKING','<aside id="category" role="group" aria-label="Modo de juego">'+choices+'</aside><nav aria-label="Clasificación">'+periods+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
@@ -265,7 +267,9 @@ $('identity').onclick=()=>{
  modal('PERFIL','<p>Tu historial es privado. En el ranking se muestran tus mejores marcas con tu alias, avatar y bandera. Los movimientos se usan para validar el resultado.</p><label>Alias público<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><select id="country" aria-label="Bandera"></select><small id="status" role="status">El alias y la bandera se actualizan también en tus récords al conectar.</small>',[['GUARDAR',()=>{}],['VOLVER',home]])
  const input=$('alias'),status=$('status'),button=panel.querySelector('footer button')
  input.value=alias
+ input.onfocus=()=>input.select()
  const region=new Intl.DisplayNames(['es'],{type:'region'});for(let c of ['',...'ES MX AR US CO CL PE VE EC UY BO PY CR PA GT CU HN NI DO SV PR BR PT FR IT DE GB CA AU JP IN CN MA CH BE NL SE PL TR IE'.split(' ')])$('country').add(new Option(c?flag(c)+' '+region.of(c):'Sin bandera',c));$('country').value=profile.country
+ if(/^Sky[A-F0-9]{6}$/.test(alias)){input.focus();input.select()}
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}}
  button.onclick=()=>{
   const name=input.value.trim()
@@ -407,7 +411,7 @@ const builtAt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'sho
 $('help').onclick=()=>{
  const update=location.protocol==='file:'?'':'<a href="./actualizar.html">Buscar actualizaciones</a>'
  const details='<div class="version"><b>Versión '+build.content+'</b><time datetime="'+build.dataset.built+'">'+builtAt+' · hora local</time>'+update+'</div>'
- modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Elige un modo sobre Jugar. En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',start],['MENÚ',home]])
+ modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Elige un modo sobre Jugar. En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.<p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p>En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',start],['MENÚ',home]])
 }
 function pause(){
  if(state!=='play')return
@@ -445,6 +449,8 @@ function effect(type,b,gain){
  const r=run,perfect=type==='perfect'
  msg=type==='save'?'¡Salvada!':type==='item'?items[b.kind]:perfect?'¡Perfecto! +'+gain:'+'+gain
  until=r.tick+28
+ if(type==='impact'){msg='¡Devuélvela para ganar +3!';soundtrack.cue('item');return}
+ if(type==='bonus'){msg='';soundtrack.cue('milestone');return}
  soundtrack.cue(type,r)
  for(let i=0;i<18;i++)particles.push({x:b.x,y:b.y,vx:random()-.5,vy:-random()*.65,life:.46,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
  if(gain&&r.hits%12===0){
@@ -513,6 +519,7 @@ function render(t){
    const label=items[u.kind],w=ctx.measureText(label).width+14
    ctx.fillStyle='#89ffff';ctx.fillRect(x-w/2,y-12,w,24);ctx.fillStyle='#110539';ctx.fillText(label,x,y+5)
   }
+  drawChaos(ctx,r,L,0,A,H)
   pad(L+r.p*A,.79*H+.023*A,r.width*A)
   for(const b of r.balls){
    for(const [i,a] of (b.trail||[]).entries()){

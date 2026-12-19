@@ -121,7 +121,7 @@ async function rivalry(r){
   const me=directory.rows.find(v=>v.tag===directory.tag)
   const stats=[['Victorias',r.victories||0,(r.games||0)-(r.victories||0)],['Mejor racha',data.streak[1],data.streak[0]],['Récord clásico',me.best||0,r.best||0],['Trofeos',me.trophies,r.trophies]]
   const buttons=[]
-  if(r.presence===1)buttons.push(['RETAR',()=>friendBattle(r.tag)])
+  if(r.presence===1)buttons.push(['RETAR',()=>friendBattle(r.tag)],['RETAR CHAOS',()=>friendBattle(r.tag,null,true)])
   buttons.push(['VOLVER',()=>{}],['QUITAR AMIGO',()=>modal('¿QUITAR AMIGO?','Conservarás el historial de partidas.',[['CANCELAR',()=>{}],['QUITAR',()=>friendAction('removeFriend',r.tag)]])])
   modal('RIVALIDAD','<small>'+tagText(r.tag)+'</small><table id="versus"><tr><td></td><td>Tú</td><td id="rivalName"></td></tr>'+stats.map(values=>'<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>'+
    (data.games.length?'<small>Últimas series</small><aside class="series">'+data.games.map(g=>'<div>'+new Date(g.finished).toLocaleDateString('es')+' · '+(g.won?'Victoria 2 – '+g.tally:'Derrota '+g.tally+' – 2')+'</div>').join('')+'</aside>':'Aún no habéis jugado.'),buttons)

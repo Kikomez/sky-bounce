@@ -100,3 +100,28 @@ await call('b','join',{},409)
 await call('a','removeFriend',{target:B})
 await call('b','rivalry',{target:A},403)
 console.log('Friends OK')
+code=(await call('a','create',{chaos:true})).code
+await call('b','join',{},426)
+s=await call('b','join',{chaosVersion:1})
+await call('a','sync',ready())
+s=await call('b','sync',ready())
+const {battleRun,advance}=Function(readFileSync('../physics.js','utf8')+';return {battleRun,advance}')()
+const runs=[battleRun(s,0),battleRun(s,1)],raw=['','']
+let landed=0
+for(let n=30;n<=1800;n+=30){
+ now=s.start+n*1000/60
+ for(let i=0;i<2;i++){
+  const r=runs[i]
+  r.incoming=s.attacks[i]
+  while(r.tick<n){
+   const input=Math.round(r.balls[0].x*255)
+   raw[i]+=String.fromCharCode(input)
+   advance(r,input,type=>{if(type==='impact')landed++})
+  }
+  s=await call(i?'b':'a','sync',{round:1,id:s.id,inputs:btoa(raw[i])})
+  if(n<1800)assert.equal(s.points[i],r.points)
+ }
+}
+assert.deepEqual(s.log[0].points,runs.map(r=>r.points))
+assert.ok(runs.every(r=>r.shots.length>=2))
+console.log('Chaos sync OK',s.log[0].points,landed)

@@ -111,3 +111,19 @@ h1{top:11.8%;width:min(81vw,56dvh)}
 #go-social.waiting:after{content:'';position:absolute;top:3px;right:13%;width:11px;height:11px;border:2px solid white;border-radius:50%;background:#ff287e}
 #go-social{position:relative}
 #hub #presence{margin:0 auto;background:none;border:0;box-shadow:none;font-size:.81em;color:#a6fff7;padding:5px}
+
+/* A visible name tag mirrors the chest, clear of the bouncing hero. */
+#menu #identity{
+ display:flex;flex-direction:column;justify-content:center;gap:3px;line-height:1;
+ left:calc(50% - min(32vw,32dvh));top:43.6%;bottom:auto;transform:translate(-50%,-50%);
+ width:min(32vw,28dvh);height:auto;min-height:min(7dvh,60px);padding:6px 2px;
+ font-size:min(4.35vw,2.6dvh,23px);border:2px solid #aa95ff;background:linear-gradient(#412687,#1b104e)
+}
+#identity b{margin:0;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#identity span{color:#8ffff7}
+#category button:last-child{grid-column:1/-1;flex-direction:row;gap:9px;min-height:40px}
+#category button:last-child:not([aria-pressed=true]){background:linear-gradient(#7e268a,#42177c);border-color:#ff8cf1}
+#category button:last-child:not([aria-pressed=true]) svg{fill:#fff478}
+#arena .pair button[aria-pressed=true]{color:#241346;background:#70fff7;border-color:#c3ffff;box-shadow:0 4px #3366bb}
+#arena #chaosTip{color:#ffdc76}
+#actions #choose{font-size:min(3.1dvh,6vw)}

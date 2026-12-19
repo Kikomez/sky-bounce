@@ -12,7 +12,7 @@ const env={DB:{batch:stmts=>stmts.map(s=>s.run()),prepare(q){const stmt=db.prepa
 const call=(mode,data,period='all')=>worker.fetch(new Request('https://test/scores?mode='+mode+'&period='+period,data?{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify(data)}:{}),env)
 db.exec("INSERT INTO scores VALUES('legacy','Legacy',99,1)")
 const {createRun,advance,dayOf}=Function(readFileSync('../physics.js','utf8')+';return {createRun,advance,dayOf}')()
-for(let mode=0;mode<6;mode++){
+for(let mode=0;mode<7;mode++){
  const seed=dayOf(),r=createRun(mode,seed)
  let tape=''
  while(!r.over){

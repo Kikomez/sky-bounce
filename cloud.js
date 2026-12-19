@@ -26,6 +26,7 @@ async function cloudRequest(code,op,snapshot){
    const text=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},secret,bytes.slice(12))
    data.saved=JSON.parse(new TextDecoder().decode(text))
    const {profile:p,playerKey,alias,scores}=data.saved
+   if(Array.isArray(scores)&&scores.length===6)scores.push([])
    const valid=n=>Number.isSafeInteger(n)&&n>=0
    if(!p||!Array.isArray(p.owned)||!Array.isArray(p.badges)||!p.daily||!p.evolution||
       ![p.xp,p.coins,p.shards,p.claimedWins,p.wins,p.weekly].every(valid)||

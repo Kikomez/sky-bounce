@@ -4,6 +4,14 @@
 
 Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
 
+## Chaos · versión 4.2
+
+En la pantalla inicial toca Elige tu nombre para personalizar el alias generado y la bandera. Puedes modificarlos más tarde con Editar nombre.
+
+En Modo → Chaos, los obstáculos aparecen a partir de 10 puntos y la clasificación es independiente. El bumper desvía la pelota y el cristal cambia su dirección horizontal. A partir de 30 puntos entra en la rotación el planeta, que atrae la pelota. Desde 55 también pueden aparecer portales emparejados. Cada aviso dura 1,5 segundos. El obstáculo dura hasta 5 segundos y solo afecta al 40 % superior. Tras el impacto, devuelve la pelota con la base para sumar 3 puntos extra.
+
+En Sky Battle el creador elige Clásico o Chaos. También puedes tocar el nombre de un amigo disponible y elegir Retar Chaos. Cada rebote llena una de las cuatro barras de energía, cada perfecto llena dos. Al completarlas se lanza un ataque automático, con 8 segundos entre lanzamientos. Tres perfectos consecutivos durante un aviso u obstáculo lo neutralizan y preparan una devolución. Los ataques se detienen al final de la ronda para dejar tiempo de reacción. El servidor calcula los ataques a partir de las jugadas verificadas.
+
 ## Amigos · versión 4.1
 
 Abre Social → Amigos para activar las invitaciones en este navegador. Comparte únicamente tu código de jugador de 12 caracteres. El código privado de recuperación permite acceder al perfil completo y nunca debe compartirse. Añade a otro jugador con su código o desde Rivales, donde aparecen las series anteriores de Sky Battle. Ambos deben abrir Amigos para usar las invitaciones.
@@ -22,6 +30,7 @@ En Social → Progreso en la nube → Activar copia puedes generar un código pr
 
 ## Modos
 
+- Chaos añade obstáculos al modo individual.
 - Clásico termina cuando pierdes la pelota.
 - Contrarreloj permite volver a intentarlo durante 60 segundos.
 - Hardcore aumenta la velocidad y elimina escudos y objetos.
@@ -41,7 +50,7 @@ Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio
 
 Sirve la raíz con `python3 -m http.server 8000`. La publicación de marcas solo se habilita desde el dominio autorizado de GitHub Pages. Antes de publicar una nueva versión ejecuta `node release.mjs X.Y.Z` desde la raíz y confirma los cambios en index.html, version.json y sw.js. En Ayuda se muestra la versión instalada y la hora local de compilación. Si una copia antigua no se actualiza, abre [Buscar actualizaciones](https://kikomez.github.io/sky-bounce/actualizar.html) sin borrar los datos del navegador. La instalación como aplicación y el uso sin conexión requieren una carga completa en HTTPS o localhost.
 
-El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs && node battle-test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
+El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs && node battle-test.mjs && node chaos-test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
 
 Fuente Jersey 10 distribuida con FONT-LICENSE.txt.
 

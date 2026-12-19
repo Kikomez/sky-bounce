@@ -6,7 +6,7 @@ document.body.append(overlay)
 const server=api.replace('/scores','/battle')
 const invite=new URLSearchParams(location.hash.slice(1))
 const emotes=['👏','🔥','😅','⚡']
-let client=null,view='',generation=0
+let chaos=false,client=null,view='',generation=0
 const slug=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,7)
 function identity(){
  if(!playerKey){
@@ -24,7 +24,8 @@ async function request(payload){
  }finally{clearTimeout(timeout)}
 }
 window.socialRequest=request
-window.friendBattle=(target,room)=>{
+window.friendBattle=(target,room,attacks=false)=>{
+ chaos=attacks
  club('home');lobby(room||'',false,target,!!room)
 }
 window.getStats=()=>request({op:'records'})
@@ -49,11 +50,22 @@ function lobby(code='',watch=false,target,joining=false){
  const token=++generation
  ui('<h2>SKY BATTLE</h2><p>Al mejor de tres · 30 s por ronda</p>'+
  '<input id="nick" aria-label="Alias" placeholder="Tu alias" maxlength="12" autocomplete="off">'+
+ '<div class="pair"><button id="normalBattle">Clásico</button><button id="chaosBattle">⚡ Chaos</button></div><small id="chaosTip" hidden>Los rebotes lanzan ataques automáticos. Devuelve la pelota tras un impacto para ganar +3. Tres perfectos devuelven el ataque.</small>'+
  '<button id="create" class="primary">CREAR SALA</button>'+
  '<input id="room" aria-label="Código de sala" maxlength="8" placeholder="Código de sala" autocapitalize="characters" autocomplete="off">'+
  '<div class="pair"><button id="join">UNIRME</button><button id="watch">VER PARTIDA</button></div>'+
  '<small id="warn"></small><small>Los invitados ven el juego y las reacciones. Al competir, tu alias y tus victorias serán públicos.</small>'+
  '<div class="pair"><button id="records">VICTORIAS</button><button id="history">HISTORIAL</button></div><button id="back">MENÚ</button>')
+ function variant(on){
+  chaos=on
+  $('normalBattle').setAttribute('aria-pressed',!on)
+  $('chaosBattle').setAttribute('aria-pressed',on)
+  $('chaosTip').hidden=!on
+  $('create').textContent=on?'CREAR SALA CHAOS':'CREAR SALA'
+ }
+ variant(chaos)
+ $('normalBattle').onclick=()=>variant(false)
+ $('chaosBattle').onclick=()=>variant(true)
  $('nick').value=alias
  $('room').value=slug(code)
  $('room').oninput=e=>e.target.value=slug(e.target.value)
@@ -66,7 +78,7 @@ function lobby(code='',watch=false,target,joining=false){
   overlay.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
   $('warn').textContent='Conectando…'
   try{
-   const data=await request({op,code,alias:nick,hero:profile.skin,target:op==='create'?target:undefined})
+   const data=await request({op,code,chaosVersion:1,chaos,alias:nick,hero:profile.skin,target:op==='create'?target:undefined})
    if(token!==generation)return
    if(op!=='watch'){const changed=alias!==nick;alias=nick;if(changed||!get('skySocial',false))syncPilot();try{localStorage.skyAlias=nick}catch{};window.dispatchEvent(new Event('sky-save'))}
    const c=client={code:data.code||code,watch:op==='watch',s:null,offset:0,round:'',ready:false,emoji:null,miss:0,input:.5,keys:{},remote:[],raw:''}
@@ -111,7 +123,22 @@ function accept(c,s,latency){
  if(!c.offset||!s.round||s.start>s.now)c.offset=estimate
  const key=s.id+'-'+s.round
  if(c.round!==key){
-  c.round=key;c.ready=false;c.raw='';c.input=.5;c.remote=[];c.local=createRun(1,s.seed)
+  c.round=key;c.ready=false;c.raw='';c.input=.5;c.remote=[];c.local=s.round&&s.me>=0?battleRun(s,s.me):createRun(1,s.seed)
+ }
+ if(s.chaos&&s.round){
+  for(let i=0;i<2;i++){
+   const r=i===s.me?c.local:c.remote[i]
+   if(!r)continue
+   const late=s.attacks[i].slice(r.incoming.length).some(a=>a.at-90<=r.tick)
+   r.incoming=s.attacks[i]
+   if(late){
+    // Reconcile delayed announcements with the exact input prefix already sent.
+    if(i===s.me){
+     c.local=battleRun(s,i)
+     for(const input of c.raw)advance(c.local,input.charCodeAt(0))
+    }else c.remote[i]=null
+   }
+  }
  }
  if(s.winner!==null&&!c.finished){c.ready=false;c.finished=true}
  if(s.winner===null)c.finished=false
@@ -157,7 +184,7 @@ function build(c){
   return
  }
  const ended=view==='end'
- const title=ended?(s.winner===s.me?'¡VICTORIA!':c.watch?'FIN DE SERIE':'FIN DE SERIE'):'SALA'
+ const title=ended?(s.winner===s.me?'¡VICTORIA!':c.watch?'FIN DE SERIE':'FIN DE SERIE'):s.chaos?'SALA CHAOS':'SALA'
  ui('<h2>'+title+'</h2><p id="players"></p>'+
  (ended?'<b>'+s.wins.join(' – ')+'</b><p id="champ"></p><small>'+s.log.map(v=>v.points.join(' – ')).join('  ·  ')+'</small>':
  s.deadline?'<small>Reto privado · '+(s.names.length===1?'Invitación válida durante 60 s':'Pulsa Listo para empezar')+'</small>':'<h2>'+c.code+'</h2><small>Comparte el código y pulsa Listo. Gana quien se lleve dos rondas.</small>')+
@@ -222,11 +249,11 @@ function draw(c){
     c.input=Math.min(1,Math.max(0,c.input+.024*((c.keys.ArrowRight?1:0)-(c.keys.ArrowLeft?1:0))))
     const n=Math.round(c.input*255)
     c.raw+=String.fromCharCode(n)
-    advance(c.local,n,type=>{if(goal-c.local.tick<5)soundtrack.cue(type,c.local)})
+    advance(c.local,n,type=>{if(goal-c.local.tick<5)soundtrack.cue(type==='impact'?'item':type==='bonus'?'milestone':type,c.local)})
    }
    return c.local
   }
-  const r=c.remote[i]??=createRun(1,s.seed)
+  const r=c.remote[i]??=battleRun(s,i)
   const target=Math.min(c.tapes[i].length,Math.max(0,Math.floor((elapsed-1000)*.06)))
   while(r.tick<target)advance(r,c.tapes[i].charCodeAt(r.tick))
   return r
@@ -250,6 +277,7 @@ function draw(c){
    z.fillStyle='#87fff9';z.fillRect(x+r.power.x*w-ballSize/2,y+r.power.y*h,ballSize,ballSize)
    if(!mini)label(items[r.power.kind],x+r.power.x*w,y+r.power.y*h-6,19)
   }
+  drawChaos(z,r,x,y,w,h,mini,c.watch)
   for(const b of r.balls){
    if(b.y>.98)continue
    if(r.fire){z.fillStyle='#ff6011';z.beginPath();z.arc(x+b.x*w,y+b.y*h,ballSize*.8,0,Math.PI*2);z.fill()}

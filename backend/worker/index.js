@@ -1,15 +1,82 @@
 // Fixed 60 Hz simulation shared by the client and the leaderboard verifier.
-const modes=['Clásico','Contrarreloj','Hardcore','Multibola','Duelo','Reto diario']
+const modes=['Clásico','Contrarreloj','Hardcore','Multibola','Duelo','Reto diario','Chaos']
 const dayOf=()=>Math.floor(Date.now()/86400000)
 const freshBall=(x=.5,vx=0)=>({x,y:.28,vx,vy:0,g:1.2})
+// Coordinates use the same normalized field in all clients and in the verifier.
+function battleRun(room,i){
+ const r=createRun(1,room.seed)
+ if(room.chaos){r.chaos=true;r.incoming=room.attacks[i]}
+ return r
+}
+function spawnHazard(s,kind,at,side){
+ s.hazard={kind,at,end:at+300,x:side?.72:.28,y:.302,armed:false,defense:0}
+}
+function chaosTick(s){
+ const t=s.tick
+ if(s.hazard&&t>=s.hazard.end)s.hazard=null
+ if(s.mode===6){
+  if(!s.hazard&&s.points>=10&&t>=s.nextHazard){
+   const tier=s.points>=55?4:s.points>=30?3:2
+   spawnHazard(s,s.cycle%tier,t+90,(s.seed+s.cycle)%2)
+   s.cycle++;s.nextHazard=t+480
+  }
+ }else{
+  for(const a of s.incoming)if(t===a.at-90)spawnHazard(s,a.kind,a.at,a.side)
+  if(s.charge>=4&&t>=s.readyAt&&t<1610){
+   const kind=s.counter??((s.seed+s.shots.length)%4)
+   s.shots.push({kind,tick:t})
+   s.charge=0;s.readyAt=t+480;s.counter=null;s.sent=t
+  }
+ }
+}
+function chaosContact(s,b,dt,event){
+ const o=s.hazard
+ if(!o||s.tick<o.at||b.y>.4)return
+ const x=o.kind===3&&(b.x<.5)!==(o.x<.5)?1-o.x:o.x
+ const dx=b.x-x,dy=b.y-o.y
+ const d=dx*dx+dy*dy*3
+ if(!o.armed){
+  if(d>.013)o.armed=true
+  return
+ }
+ if(o.kind===2){
+  if(d>.055)return
+  b.vx=Math.max(-.94,Math.min(.94,b.vx-dx*dt*16))
+  if(d>.017)return
+ }else if(d>.009)return
+ const sign=dx>=0?1:-1
+ if(o.kind===0){
+  b.vx=sign*Math.min(.92,Math.abs(b.vx)+.18)
+  b.vy=Math.min(.94,Math.abs(b.vy)*.8)
+ }else if(o.kind===1)b.vx=-b.vx*.8
+ else if(o.kind===3){b.x=1-x;b.vx*=.8}
+ // Keep at least 0.4 seconds to react, even after a late-game teleport.
+ b.g=Math.min(b.g,4.2)
+ b.vy=Math.max(-.8,Math.min(.2,b.vy))
+ s.bonus=true;s.hazard=null
+ event('impact',b,0)
+}
+function chaosHit(s,b,perfect,event){
+ if(s.mode===1)s.charge=Math.min(4,s.charge+(perfect?2:1))
+ const o=s.hazard
+ if(o){
+  o.defense=perfect?o.defense+1:0
+  if(o.defense===3){
+   if(s.mode===1){s.counter=o.kind;s.charge=4}
+   s.hazard=null;s.bonus=true;s.blocked=s.tick
+  }
+ }
+ if(s.bonus){s.points+=3;s.bonus=false;s.reward=s.tick;event('bonus',b,3)}
+}
 function createRun(mode,seed){
- return {mode,seed,rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
+ return {mode,seed,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
   shield:false,fire:0,slow:0,magnet:0,wide:0,p:.5,width:.23,balls:[freshBall()],over:false,power:null}
 }
 function advance(s,input,event=()=>{}){
  const random=()=>((s.rng=(Math.imul(1664525,s.rng)+1013904223)>>>0)/4294967296)
  const hard=s.mode===2,multi=s.mode===3,timed=s.mode===1
  s.tick++
+ if(s.chaos)chaosTick(s)
  for(const k of ['slow','magnet','wide','fire'])if(s[k])s[k]--
  const level=Math.min(1,s.hits/36)
  s.width=(multi?.31:hard?.17:.23)-.065*level+(s.wide?.13:0)
@@ -30,11 +97,13 @@ function advance(s,input,event=()=>{}){
  for(const b of [...s.balls]){
   const old=b.y
   b.vy+=dt*b.g;b.y+=dt*b.vy;b.x+=dt*b.vx
+  if(s.chaos)chaosContact(s,b,dt,event)
   if(s.magnet&&b.vy>0&&b.y>.55)b.x+=(s.p-b.x)*.085
   if(b.x<.023||b.x>.977){b.x=Math.min(.977,Math.max(.023,b.x));b.vx=-b.vx}
   if(old<.79&&b.y>=.79){
    const offset=(b.x-s.p)/s.width
    const miss=Math.abs(b.x-s.p)>s.width/2+.016
+   if(miss&&s.chaos){s.bonus=false;if(s.hazard)s.hazard.defense=0}
    if(miss&&!s.shield){s.combo=0;continue}
    if(miss){s.shield=false;s.combo=0;event('save',b)}
    else{
@@ -47,6 +116,7 @@ function advance(s,input,event=()=>{}){
     const gain=(perfect?2:1)*(s.fire?3:1)
     s.points+=gain
     event(perfect?'perfect':'hit',b,gain)
+    if(s.chaos)chaosHit(s,b,perfect,event)
     if(!hard&&s.hits%6===4&&!s.power){
      s.power={x:.15+random()*.7,y:.23,kind:['wide','slow','magnet','shield'][Math.floor(random()*4)]}
     }
@@ -71,12 +141,13 @@ const roomTTL=15*60*1000
 const freshSeries=()=>({id:crypto.randomUUID(),wins:[0,0],ready:[false,false],winner:null,round:0,start:0,log:[],tapes:['',''],points:[0,0],cheers:[null,null]})
 function nextRound(s,now){
  s.round++
+ if(s.chaos){s.attacks=[[],[]];s.processed=[0,0]}
  s.seed=crypto.getRandomValues(new Uint32Array(1))[0]
  s.start=now+(s.round===1?5000:8000)
  s.tapes=['',''];s.points=[0,0]
 }
 function replay(s,index){
- const r=createRun(1,s.seed)
+ const r=battleRun(s,index)
  for(const c of atob(s.tapes[index]))advance(r,c.charCodeAt(0))
  return r
 }
@@ -180,7 +251,7 @@ async function battle(req,db,json){
  if(op==='create'){
   if(!validName)return json({},400)
   const room=Array.from(crypto.getRandomValues(new Uint8Array(7)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('')
-  const s={...freshSeries(),players:[id],heroes:[hero],names:[alias],seen:[now,0]}
+  const s={...freshSeries(),chaos:data.chaos===true,players:[id],heroes:[hero],names:[alias],seen:[now,0]}
   const extra=[]
   if(data.target!==undefined){
    if(typeof data.target!=='string')return json({},400)
@@ -204,6 +275,7 @@ async function battle(req,db,json){
   if(s.reserved&&s.players.length===1&&now>s.deadline)s.closed=true
   let me=op==='watch'?-1:s.players.indexOf(id)
   if(op==='join'&&me<0){
+   if(s.chaos&&data.chaosVersion!==1)return json({},426)
    if(s.reserved){
     if(s.reserved!==id)return json({},403)
     const [a,b]=[id,s.players[0]].sort()
@@ -234,7 +306,18 @@ async function battle(req,db,json){
      if(raw.length>Math.floor((now-s.start)*.06)+18)return json({},400)
      const old=atob(s.tapes[me])
      if(raw.length>old.length&&raw.startsWith(old)){
-      s.tapes[me]=data.inputs;s.points[me]=replay(s,me).points
+      s.tapes[me]=data.inputs
+      const r=replay(s,me)
+      s.points[me]=r.points
+      if(s.chaos){
+       // Schedule from verified hits only. Never change an input already played.
+       const inbox=s.attacks[1-me]
+       for(const shot of r.shots.slice(s.processed[me])){
+        const at=Math.max(Math.ceil((now-s.start)*.06)+150,shot.tick+150,(inbox.at(-1)?.at??-480)+480)
+        if(at<1740)inbox.push({at,kind:shot.kind,side:(s.seed+inbox.length+me)%2})
+       }
+       s.processed[me]=r.shots.length
+      }
      }
     }
    }
