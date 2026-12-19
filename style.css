@@ -128,7 +128,7 @@ body:has(#arena:not([hidden])) header{visibility:hidden}
 #published,#status{display:block;color:#86f9ff;margin:.55em 0;font-size:.83em}
 #rows.games li{grid-template-columns:43% 27% 30%;color:#e2dfff}
 #rows.games + button{margin:auto;font-size:.8em}
-#category + nav button{min-width:0;padding:4px 2px;font-size:min(4.4vw,2.7dvh,19px);flex:auto;white-space:nowrap}
+#category + nav button{min-width:0;padding:4px 2px;font-size:clamp(14px,min(4.4vw,2.7dvh),19px);flex:auto;white-space:nowrap}
 @media(max-width:850px),(max-height:550px){
  #identity{left:50%;transform:translateX(-50%);top:auto;bottom:1.6dvh;font-size:min(4.6vw,2.8dvh)}
  #progress{top:max(3.6dvh,env(safe-area-inset-top));bottom:auto;font-size:min(4.2vw,2.6dvh)}
@@ -166,3 +166,18 @@ header:has(.surpassed)~#hud #score{color:#fff46c;text-shadow:0 4px #a44511,0 0 2
 }
 @keyframes rays{to{transform:rotate(360deg)}}
 @keyframes prizePop{from{transform:scale(.55);opacity:0}to{transform:scale(1);opacity:1}}
+
+#category{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 5px;margin-bottom:16px}
+#category button{flex-direction:column;gap:4px;padding:5px 0 7px;border-width:2px;min-height:48px;font-size:min(4.65vw,21px);background:linear-gradient(#493794,#291967)}
+#category svg{width:1em;height:1em;fill:#71faff;filter:drop-shadow(0 2px #160936)}
+#category button:nth-child(3) svg{fill:#ff7889}
+#category button:nth-child(4) svg{fill:#adff73}
+#category button:nth-child(5) svg{fill:#f999ff}
+#category button:nth-child(6) svg{fill:#ffdc4a}
+#category button[aria-pressed=true]{color:#30104c;background:linear-gradient(#ffe965,#ffb122);border-color:#fff9b2;box-shadow:0 4px #d16417,0 0 12px #ffc12952}
+#category button[aria-pressed=true] svg{fill:currentColor;filter:none}
+@media(max-height:520px) and (min-width:540px){
+ #panel:has(#category){width:min(94vw,700px)}
+ #category{grid-template-columns:repeat(6,1fr)}
+ #category button{font-size:min(2.4vw,20px)}
+}

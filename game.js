@@ -193,11 +193,27 @@ function shop(){club('shop')}
 const flag=c=>c?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):''
 function ranks(period='all'){
  const games=period==='games',tabs=['today','week','all','games']
- modal('RANKING','<select id="category" aria-label="Modo">'+modes.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('')+'</select><nav>'+['Hoy','Semana','Histórico','Mis partidas'].map((n,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+n+'</button>').join('')+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
+ const glyphs=[
+  'M6 1h4v2h2v2h1v4h-2v2H5V9H3V5h1V3h2zM1 13h14v2H1z',
+  'M6 0h4v2H6zM4 3h8v1h2v2h1v7h-2v2H3v-2H1V6h1V4h2zm0 3v6h8V6zm3 1h2v2h2v2H7z',
+  'M8 0h6l-4 6h4L4 16l2-7H2z',
+  'M6 0h4v1h1v4h-1v1H6V5H5V1h1zM1 8h4v1h1v4H5v1H1v-1H0V9h1zm10 0h4v1h1v4h-1v1h-4v-1h-1V9h1z',
+  'M0 0h3l10 10 2-2 1 2-2 2 2 2-2 2-2-2-2 2-2-1 2-2L0 3zm16 0v3l-5 5-3-3 5-5zM5 8l3 3-2 2 2 2-2 1-2-2-2 2-2-2 2-2-2-2 1-2 2 2z',
+  'M7 0h2v3h2v2h5v2h-2v2h-2v3h1v3h-2v-1H9v-1H7v1H5v1H3v-3h1V9H2V7H0V5h5V3h2z'
+ ]
+ const choices=modes.map((name,i)=>'<button aria-pressed="'+(selected===i)+'"><svg aria-hidden="true" viewBox="0 0 16 16"><path fill-rule="evenodd" d="'+glyphs[i]+'"/></svg>'+name+'</button>').join('')
+ const periods=['Hoy','Semana','Histórico','Mis partidas'].map((name,i)=>'<button aria-pressed="'+(period===tabs[i])+'">'+name+'</button>').join('')
+ modal('RANKING','<aside id="category" role="group" aria-label="Modo de juego">'+choices+'</aside><nav aria-label="Clasificación">'+periods+'</nav><small id="note"></small><ol id="rows"></ol>',[['JUGAR',start],['MENÚ',home]])
  const mode=selected,rows=$('rows'),note=$('note')
- $('category').value=mode
- $('category').onchange=e=>{selected=Number(e.target.value);challenge=selected===4;refresh();ranks(period)}
- panel.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>ranks(tabs[i]))
+ $('category').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+  if(i===selected)return
+  selected=i;challenge=i===4;refresh();ranks(period)
+  $('category').children[i].focus({preventScroll:true})
+ })
+ panel.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
+  ranks(tabs[i])
+  panel.querySelector('nav').children[i].focus({preventScroll:true})
+ })
  if(games)rows.classList.add('games')
  note.textContent=games?'Solo tú · Más recientes primero':'Top 10 · Mejor marca por jugador'+(period==='all'?'':' · UTC')
  function append(list){
