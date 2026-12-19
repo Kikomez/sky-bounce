@@ -109,7 +109,12 @@ function accept(c,s,latency){
  if(s.winner===null)c.finished=false
  c.tapes=s.tapes.map(v=>atob(v))
  const screen=s.closed&&s.winner===null?'closed':s.winner!==null?'end':!s.round?'wait':'live'
- if(screen!==view){view=screen;build(c)}
+ if(screen!==view){
+  view=screen
+  soundtrack.track(view==='live'?6:view==='end'?-1:0)
+  if(view==='end')soundtrack.cue(s.me<0||s.winner===s.me?'win':'lose')
+  build(c)
+ }
  if(view==='live')return
  if(view==='closed')return
  $('players').textContent=s.names.join('  VS  ')+(s.names.length===1?' · Esperando rival…':'')
@@ -124,7 +129,10 @@ function build(c){
  const s=c.s
  if(view==='closed'){ui('<h2>SALA CERRADA</h2><p>Un jugador salió o perdió la conexión.</p><button id="back">MENÚ</button>');return}
  if(view==='live'){
-  overlay.innerHTML='<canvas id="pitch"></canvas><button id="exit" aria-label="Salir de la sala">×</button><small id="net"></small><div id="emotes"></div>'
+  overlay.innerHTML='<canvas id="pitch"></canvas><button id="exit" aria-label="Salir de la sala">×</button><button id="liveSound" aria-label="Silenciar"></button><small id="net"></small><div id="emotes"></div>'
+  const mute=$('liveSound')
+  function icon(off){mute.textContent=off?'🔇':'🔊';mute.setAttribute('aria-pressed',off)}
+  icon(soundtrack.muted());mute.onclick=()=>icon(soundtrack.quickMute())
   $('exit').onclick=()=>{
    if(c.watch||c.exitUntil>performance.now())close()
    else{c.exitUntil=performance.now()+3000;$('exit').textContent='¿Salir?'}
@@ -132,7 +140,7 @@ function build(c){
   const move=e=>{if(e.isPrimary&&(e.pointerType!=='touch'||e.buttons))c.input=Math.max(0,Math.min(1,(e.clientX-L)/A))}
   $('pitch').onpointerdown=$('pitch').onpointermove=move
   if(!c.watch)emotes.forEach((v,i)=>{
-   const b=document.createElement('button');b.textContent=v;b.onclick=()=>{c.emoji=i;tone(520)}
+   const b=document.createElement('button');b.textContent=v;b.onclick=()=>{c.emoji=i;soundtrack.cue('tap')}
    $('emotes').append(b)
   })
   requestAnimationFrame(()=>draw(c))
@@ -188,6 +196,7 @@ function draw(c){
  z.setTransform(ratio,0,0,ratio,0,0);z.clearRect(0,0,W,H)
  const now=performance.now()+c.offset,elapsed=now-s.start
  const goal=Math.min(1800,Math.max(0,Math.floor(elapsed*.06)))
+ soundtrack.intensity(c.local,elapsed>=20000&&elapsed<30000)
  const scale=Math.min(H/730,W/380)
  if(c.exitUntil<performance.now())$('exit').textContent='×'
  function label(str,x,y,size,color='#fff'){
@@ -203,7 +212,7 @@ function draw(c){
     c.input=Math.min(1,Math.max(0,c.input+.024*((c.keys.ArrowRight?1:0)-(c.keys.ArrowLeft?1:0))))
     const n=Math.round(c.input*255)
     c.raw+=String.fromCharCode(n)
-    advance(c.local,n,type=>tone(type==='perfect'?850:520))
+    advance(c.local,n,type=>{if(goal-c.local.tick<5)soundtrack.cue(type,c.local)})
    }
    return c.local
   }

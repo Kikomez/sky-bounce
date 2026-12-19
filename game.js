@@ -81,6 +81,7 @@ let backdrop=-1
 function world(n){
  if(backdrop===n)return
  backdrop=n
+ if(state==="play")soundtrack.track(n+1)
  document.body.style.backgroundImage=n?'linear-gradient(#0b063333,#0b063333),url('+art[n]+'.webp)':''
 }
 const random=Math.random,stars=Array.from({length:55},()=>[random(),random(),random()*6])
@@ -90,26 +91,16 @@ function resize(){
  scene.width=W*d;scene.height=H*d;ctx.setTransform(d,0,0,d,0,0)
 }
 resize();window.onresize=resize
-let scores=[],sound=true,ac
-try{sound=localStorage.skySound!=='off'}catch{}
+let scores=[]
 function refresh(){
  scores=get(scoreKey(),[]);world(profile.world);$('choose').textContent='‹   '+modes[selected].toUpperCase()+'   ›';$('progress').textContent='NV '+level()+'   ·   '+profile.coins+' 🪙   ·   MISIONES'
  $('high').textContent=scores[0]?.points||0
- $('waves').setAttribute('d',sound?'M10 5h1v1h1v4h-1v1h-1zM12 2h1v1h1v2h1v6h-1v2h-1v1h-1v-2h1V4h-1z':'M10 5l2 2 2-2 1 1-2 2 2 2-1 1-2-2-2 2-1-1 2-2-2-2z')
- $('audio').setAttribute('aria-pressed',sound)
 }
 refresh()
-function tone(f,d=.13,delay=0,volume=.23){
- if(!sound||!window.AudioContext)return
- ac??=new AudioContext()
- if(ac.state==='suspended')ac.resume()
- let t=ac.currentTime+delay,o=ac.createOscillator(),v=ac.createGain()
- o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(volume,t);v.gain.exponentialRampToValueAtTime(.001,t+d)
- o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)
-}
-$('audio').onclick=()=>{sound=!sound;refresh();tone(880);try{localStorage.skySound=sound?'on':'off'}catch{}}
+soundtrack.init()
 function mode(s){
  state=s;keys={}
+ soundtrack.track(s==='menu'||s==='battle'?0:s==='play'?backdrop+1:-1)
  $('menu').hidden=s!=='menu';$('hud').hidden=s==='menu'
  $('pause').hidden=s!=='play';$('help').hidden=s!=='menu';$('best').disabled=s!=='menu'
 }
@@ -246,9 +237,10 @@ function results(r){
  modal(title,'<b style="font-size:1.75em">'+r.points+' pts</b><br>'+r.hits+' rebotes · '+r.perfects+' perfectos<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+share,actions)
 }
 function end(){
- mode('end');tone(275,.25);tone(146,.4,.14)
+ mode('end')
  const r=run,d=daily(),previous=level()
  r.inputs=btoa(tape);r.record=r.points>Number($('high').textContent)
+ soundtrack.cue(r.dueling?(r.points>target?'win':'lose'):r.record?'record':selected===1&&r.points?'win':'lose')
  r.coins=Math.ceil(r.hits/2)+(r.record?5:0);r.prizes=[]
  if(r.points){
   scores.push({points:r.points,date:Date.now()});scores.sort((a,b)=>b.points-a.points)
@@ -283,7 +275,7 @@ function start(){
  run.dueling=challenge;tape='';acc=until=0;input=.5;particles=[];msg=''
  $('score').textContent='0';$('bonus').textContent=''
  $('hint').textContent='← Mueve la base →'
- tone(440);tone(660,.2,.08)
+ soundtrack.cue('start')
 }
 $('play').onclick=start
 function move(e){
@@ -292,7 +284,7 @@ function move(e){
 scene.onpointerdown=scene.onpointermove=move
 onkeydown=e=>{
  if(e.repeat||state==='battle')return
- if(panel.open)return
+ if(panel.open||$('mixer').open)return
  if(e.key==='Escape'||e.code==='KeyP')pause()
  else if(e.code==='Space'&&state==='menu'&&document.activeElement===document.body)start()
  else keys[e.code]=true
@@ -302,7 +294,7 @@ function effect(type,b,gain){
  const r=run,perfect=type==='perfect'
  msg=type==='save'?'¡Salvada!':type==='item'?items[b.kind]:perfect?'¡Perfecto! +'+gain:'+'+gain
  until=r.tick+28
- tone(perfect?770+r.combo%5*60:gain?490:1050)
+ soundtrack.cue(type,r)
  for(let i=0;i<18;i++)particles.push({x:b.x,y:b.y,vx:random()-.5,vy:-random()*.65,life:.46,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
  if(gain&&r.hits%12===0){
   world((backdrop+1)%Math.min(5,level()))
@@ -318,12 +310,7 @@ function tick(){
  for(const b of r.balls){
   b.trail??=[];b.trail.push({x:b.x,y:b.y});if(b.trail.length>12)b.trail.shift()
  }
- const tempo=r.fire?7:r.hits>=15?10:14
- if(r.tick%tempo===0){
-  const step=Math.floor(r.tick/tempo)%16
-  tone([220,330,440,554,494,440,330,294,196,294,392,494,440,392,330,294][step]*(r.fire?2:1),.115,0,.045)
-  if(step%4===0)tone(step<8?110:98,.22,0,.08)
- }
+ soundtrack.intensity(r)
  for(const a of particles){a.life-=1/60;a.x+=a.vx/60;a.y+=a.vy/60;a.vy+=.03}
  particles=particles.filter(a=>a.life>0)
  $('score').textContent=r.points

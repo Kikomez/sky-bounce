@@ -23,5 +23,18 @@
 </main>
 <div id="hud" hidden><div id="score">0</div><div id="bonus"></div><div id="hint"></div></div>
 <dialog id="panel" aria-labelledby="heading"><h2 id="heading"></h2><section></section><footer></footer></dialog>
-<script src="physics.js"></script><script src="game.js"></script><script src="battle.js"></script>
+<dialog id="mixer" aria-labelledby="mixTitle">
+<h2 id="mixTitle">SONIDO</h2>
+<label for="music">Música <output id="musicValue"></output></label>
+<input id="music" type="range" min="0" max="100">
+<label for="effects">Efectos <output id="effectsValue"></output></label>
+<input id="effects" type="range" min="0" max="100">
+<button id="vibration">Vibración <b></b></button>
+<button id="mute">Modo silencioso <b></b></button>
+<label for="playlist">Banda sonora</label>
+<select id="playlist"></select>
+<button id="listen">▶ Escuchar</button>
+<form method="dialog"><button class="primary">VOLVER</button></form>
+</dialog>
+<script src="music.js"></script><script src="physics.js"></script><script src="game.js"></script><script src="battle.js"></script>
 </body></html>

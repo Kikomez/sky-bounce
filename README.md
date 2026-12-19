@@ -38,3 +38,9 @@ La plataforma se mueve con el dedo, el ratón o las flechas. La conexión HTTP s
 Cualquiera con el código puede ver los alias, los movimientos y los resultados de la sala. El juego no captura pantalla, audio ni cámara. La sala caduca tras 15 minutos sin actividad de los jugadores y se limpia al crear nuevas salas. Las series terminadas guardan los alias, el resultado, la fecha y las huellas de los identificadores. El historial muestra las diez últimas series propias y el ranking muestra los diez jugadores con más victorias. La identidad depende del almacenamiento del navegador. La verificación de movimientos no impide la automatización ni el acuerdo entre jugadores.
 
 Las funciones en línea requieren conexión desde GitHub Pages. Para ejecutar las pruebas de las salas con SQLite en memoria usa `cd backend && node battle-test.mjs`.
+
+## Banda sonora · versión 3.1
+
+Pulsa el altavoz para ajustar la música y los efectos, activar el modo silencioso o probar la vibración si el navegador la admite. El panel permite escuchar todas las melodías, incluso las de mundos todavía bloqueados. La música empieza después de la primera interacción. En una partida individual, abrir el panel detiene la acción hasta que vuelvas. En Sky Battle, el botón de silencio funciona sin detener el reloj.
+
+Las siete composiciones de music.js se sintetizan con Web Audio en el dispositivo. Cada una tiene ocho compases. Las rachas añaden instrumentos, los impactos usan el acorde actual y el modo Fuego acelera el ritmo. En Sky Battle la intensidad sube en los diez segundos finales. Los ajustes se guardan por navegador en skyMixer. El servicio de caché incluye el motor de audio.
