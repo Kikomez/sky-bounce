@@ -37,10 +37,21 @@ const ball=[
  'klwggggggggggook','klgggkkgggkkgook','klgggkkgggkkgook','kggggkkgggkkgook','kggrrgggggggrrok',
  'kggggggkkggggobk','.kgggggggggoobk.','.koggggggooobbk.','..kboooooobbsk..','...kkbbssbbkk...','.....kkkkkk.....']
 const palette={k:'#210b43',w:'#fff',l:'#fff79e',g:'#ffcf25',o:'#ff931c',b:'#f15124',s:'#ff9980',r:'#ff7960'}
-function sprite(c,x,y,d,face=false){
+function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]||0){
+ if(stage){
+  c.save();c.shadowColor=stage===1?'#73ffff':'#ffd633';c.shadowBlur=d*.26
+  c.fillStyle=c.shadowColor;c.beginPath();c.arc(x,y,d*.51,0,Math.PI*2);c.fill();c.restore()
+ }
+ if(id>=4&&heroAtlas.naturalWidth){
+  const [a,b,w,h]=bounds[id-4],size=d*1.08/Math.max(w,h)
+  c.save();c.imageSmoothingEnabled=false;c.translate(x,y)
+  if(face)c.rotate(.10)
+  c.drawImage(heroAtlas,a*2,b*2,w*2,h*2,-w*size/2,-h*size/2,w*size,h*size)
+  c.restore();return
+ }
  c.save();c.translate(Math.round(x-d/2),Math.round(y-d/2))
  ball.forEach((row,i)=>[...(face&&i===10?"kgggggkkkkgggobk":face&&i===11?".kgggggkkggoobk.":row)].forEach((p,j)=>{
-  if(p!=='.'){c.fillStyle=skins[profile.skin][p]||palette[p];c.fillRect(Math.floor(j*d/16),Math.floor(i*d/16),Math.ceil(d/16),Math.ceil(d/16))}
+  if(p!=='.'){c.fillStyle=skins[id%4][p]||palette[p];c.fillRect(Math.floor(j*d/16),Math.floor(i*d/16),Math.ceil(d/16),Math.ceil(d/16))}
  }))
  c.restore()
 }
@@ -60,7 +71,7 @@ function pad(x,y,w){
 let W,H,A,L,state='menu',keys={},particles=[],run,input=.5,tape='',acc=0,msg='',until=0
 const skins=[{},{g:'#4ceaff',o:'#189de4',l:'#a6ffff',b:'#3850c4'},{g:'#fd83dc',o:'#d449aa',l:'#ffc5ed',b:'#a4299a'},{g:'#99f64b',l:'#ebffa0',o:'#4fb936',b:'#12685b'}]
 const colors=['#15dfed','#ff5eae','#ffbc28','#85ff65']
-const icons=['🟡','🔵','🟣','🟢']
+const icons=['🟡','🔵','🟣','🟢','🐱','🐸','🐼','🐥','🦇','👻','🤖','🦊','🐺','🐲','👹','🦄','🥷','🦁','🌌','🐉']
 const worlds=['Espacio','Océano','Selva','Volcán','Neón']
 const art=['','ocean','jungle','lava','neon']
 const items={wide:'Gigante',slow:'Cámara lenta',magnet:'Imán',shield:'Escudo'}
@@ -76,7 +87,7 @@ let challenge=params.has('duelo')
 let duelSeed=Number(params.get('seed'))>>>0||12345
 const invitedMode=Math.max(0,Math.min(5,parseInt(params.get('modo'))||0))
 const scoreKey=()=>selected?'skyScores'+selected:'skyScores'
-function save(){put('skyPlayer',profile);refresh()}
+function save(){put('skyPlayer',profile);refresh();window.dispatchEvent(new Event('sky-save'))}
 let backdrop=-1
 function world(n){
  if(backdrop===n)return
@@ -100,6 +111,8 @@ refresh()
 soundtrack.init()
 function mode(s){
  state=s;keys={};publicName()
+ $('dock').hidden=s!=='menu'
+ if(s!=='menu')$('hub').hidden=true
  soundtrack.track(s==='menu'||s==='battle'?0:s==='play'?backdrop+1:-1)
  $('menu').hidden=s!=='menu';$('hud').hidden=s==='menu'
  $('pause').hidden=s!=='play';$('help').hidden=s!=='menu';$('best').disabled=s!=='menu'
@@ -169,25 +182,7 @@ $('progress').onclick=()=>{
  const d=daily()
  modal('NIVEL '+level(),profile.xp%100+' / 100 XP · '+profile.coins+' 🪙<p>Misiones de hoy · +15 🪙 cada una</p>'+tasks.map(([k,n,t])=>'<div>'+t+'<b>'+Math.min(n,d[k])+'/'+n+(d.done.includes(k)?' ✓':'')+'</b></div>').join('')+'<p>Logros</p>'+badges.map((b,i)=>(profile.badges.includes(i)?'★ ':'☆ ')+b).join(' · '),[['TIENDA',()=>shop()],['MENÚ',home]])
 }
-const goods={skin:['Sol','Hielo','Chicle','Lima'],pad:['Aqua','Rosa','Oro','Plasma'],trail:['Luz','Cometa','Chispas','Aurora'],world:worlds}
-function shop(type='skin',info=''){
- const list=goods[type].map((n,i)=>{
-  const id=type+i,price=20*i,locked=type==='world'&&i>=level()
-  const owned=i===0||type==='world'||profile.owned.includes(id)
-  const label=locked?'Nivel '+(i+1):profile[type]===i?'Equipado':owned?'Equipar':price+' 🪙'
-  return [(type==='skin'?icons[i]+' ':'')+n,label,()=>{
-   if(locked)return shop(type,'Gana XP jugando para desbloquearlo')
-   if(!owned){
-    if(profile.coins<price)return shop(type,'Te faltan '+(price-profile.coins)+' monedas')
-    profile.coins-=price;profile.owned.push(id)
-   }
-   profile[type]=i;save();shop(type)
-  },profile[type]===i]
- })
- rowsMenu('TIENDA · '+profile.coins+' 🪙',list,'<nav>'+['Bola','Base','Estela','Mundo'].map((n,i)=>'<button aria-pressed="'+(Object.keys(goods)[i]===type)+'">'+n+'</button>').join('')+'</nav><small>'+info+'</small>')
- panel.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>shop(Object.keys(goods)[i]))
-}
-$('shop').onclick=()=>shop()
+function shop(){club('shop')}
 const flag=c=>c?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):''
 function ranks(period='all'){
  const games=period==='games',tabs=['today','week','all','games']
@@ -352,14 +347,14 @@ const builtAt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'sho
 $('help').onclick=()=>{
  const update=location.protocol==='file:'?'':'<a href="./actualizar.html">Buscar actualizaciones</a>'
  const details='<div class="version"><b>Versión '+build.content+'</b><time datetime="'+build.dataset.built+'">'+builtAt+' · hora local</time>'+update+'</div>'
- modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Cambia de modo sobre Jugar. Gana monedas y desbloquea mundos cada 100 XP.</p>',[['JUGAR',start],['MENÚ',home]])
+ modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Elige un modo sobre Jugar. En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',start],['MENÚ',home]])
 }
 function pause(){
  if(state!=='play')return
  mode('pause');modal('PAUSA',run.points+' puntos',[['SEGUIR',resume],['SALIR',home]])
 }
 function resume(){mode('play')}
-panel.oncancel=e=>{e.preventDefault();panel.close();state==='pause'?resume():home()}
+panel.oncancel=e=>{e.preventDefault();panel.close();if(!$('hub').hidden)return;state==='pause'?resume():home()}
 $('pause').onclick=pause
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 window.onblur=pause
@@ -379,6 +374,7 @@ scene.onpointerdown=scene.onpointermove=move
 onkeydown=e=>{
  if(e.repeat||state==='battle')return
  if(panel.open||$('mixer').open)return
+ if(!$('hub').hidden){if(e.key==='Escape')club('home');return}
  if(e.key==='Escape'||e.code==='KeyP')pause()
  else if(e.code==='Space'&&state==='menu'&&document.activeElement===document.body)start()
  else keys[e.code]=true
@@ -426,17 +422,17 @@ function render(t){
   star((a*W+t*4*c)%W,(b*H+t*2*c)%H,c>5?1.6:.6,'#fff')
  }
  ctx.globalAlpha=1
- if(state==='battle')return
+ if(state==='battle'||!$('hub').hidden)return
  if(state==='menu'){
-  const unit=Math.min(H/800,W/435),center=W/2,py=.519*H
-  let by=py-unit*(47+38*Math.abs(Math.sin(t*2.35)))
+  const unit=Math.min(H/800,W/435),center=W/2,py=.49*H
+  let by=py-unit*(46+32*Math.abs(Math.sin(t*2.35)))
   for(let i=0;i<10;i++){
    let f=(i/10+t*.8)%1,side=i%2?1:-1
    star(center+side*(52+23*Math.sin(i*8))*unit,py-unit*(12+130*f),unit*(1+Math.sin(f*3)*2),i%3?'#fff5b8':'#6efbff')
   }
   ctx.shadowColor='#00edff';ctx.shadowBlur=18
   pad(center,py,unit*176);ctx.shadowBlur=0
-  sprite(ctx,center,by,Math.round(unit*72))
+  sprite(ctx,center,by,Math.round(unit*72),Math.sin(t*2.35)>.75)
  }else{
   const r=run
   ctx.fillStyle=r.fire?'#ff3a131c':'#08033638';ctx.fillRect(0,0,W,H)
@@ -454,7 +450,7 @@ function render(t){
   for(const b of r.balls){
    for(const [i,a] of (b.trail||[]).entries()){
     ctx.globalAlpha=i/16
-    const color=r.fire?i%2?'#ff7721':'#fff34d':profile.trail===3?colors[i%4]:['#ffe828','#5cffff','#ff8bef'][profile.trail]
+    const color=r.fire?i%2?'#ff7721':'#fff34d':profile.trail===3?colors[i%4]:[signature(profile.skin),'#5cffff','#ff8bef'][profile.trail]
     const size=A*.023*i/9
     ctx.fillStyle=color
     if(profile.trail===2||r.fire)star(L+a.x*A,a.y*H,size/3,color)

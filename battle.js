@@ -23,6 +23,7 @@ async function request(payload){
   return await res.json()
  }finally{clearTimeout(timeout)}
 }
+window.getStats=()=>request({op:'records'})
 function close(){
  if(client?.s?.me>=0&&!client.s.closed){
   const packet={op:'leave',code:client.code}
@@ -38,6 +39,7 @@ function ui(html){
  if($('back'))$('back').onclick=close
 }
 function lobby(code='',watch=false){
+ overlay.style.backgroundImage=''
  if(panel.open)panel.close()
  mode('battle');$('hud').hidden=true
  const token=++generation
@@ -60,9 +62,9 @@ function lobby(code='',watch=false){
   overlay.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
   $('warn').textContent='Conectando…'
   try{
-   const data=await request({op,code,alias:nick})
+   const data=await request({op,code,alias:nick,hero:profile.skin})
    if(token!==generation)return
-   if(op!=='watch'){alias=nick;try{localStorage.skyAlias=nick}catch{}}
+   if(op!=='watch'){alias=nick;try{localStorage.skyAlias=nick}catch{};window.dispatchEvent(new Event('sky-save'))}
    const c=client={code:data.code||code,watch:op==='watch',s:null,offset:0,round:'',ready:false,emoji:null,miss:0,input:.5,keys:{},remote:[],raw:''}
    view=''
    if(op!=='create')accept(c,data,0)
@@ -112,6 +114,7 @@ function accept(c,s,latency){
  if(screen!==view){
   view=screen
   soundtrack.track(view==='live'?6:view==='end'?-1:0)
+  if(view==='end'&&s.me>=0)refreshLeague()
   if(view==='end')soundtrack.cue(s.me<0||s.winner===s.me?'win':'lose')
   build(c)
  }
@@ -126,6 +129,7 @@ function accept(c,s,latency){
  $('signal').textContent=s.names.map((n,i)=>n+(s.ready[i]?' ✓':' …')).join('   ·   ')
 }
 function build(c){
+ overlay.style.backgroundImage=view==='live'&&profile.arena?'linear-gradient(#06032857,#06032857),url('+landscapes[profile.arena]+'.webp)':''
  const s=c.s
  if(view==='closed'){ui('<h2>SALA CERRADA</h2><p>Un jugador salió o perdió la conexión.</p><button id="back">MENÚ</button>');return}
  if(view==='live'){
@@ -243,7 +247,7 @@ function draw(c){
   for(const b of r.balls){
    if(b.y>.98)continue
    if(r.fire){z.fillStyle='#ff6011';z.beginPath();z.arc(x+b.x*w,y+b.y*h,ballSize*.8,0,Math.PI*2);z.fill()}
-   sprite(z,x+b.x*w,y+b.y*h,Math.max(8,Math.round(ballSize)),b.vy<0)
+   sprite(z,x+b.x*w,y+b.y*h,Math.max(8,Math.round(ballSize)),b.vy<0,s.heroes?.[i]??0,i===s.me?profile.evolution[profile.skin]:0)
   }
   if(!mini)label([r.fire?'🔥 ×3':'',...Object.keys(items).filter(k=>r[k]).map(k=>items[k])].join(' '),x+w/2,y+h*.96,20,tint)
   const cheer=s.cheers[i]

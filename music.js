@@ -156,12 +156,13 @@ const soundtrack=(()=>{
   else if(type==='perfect'){
    for(const n of [0,2,4])at(root+n,0,.108,.41)
    at(root+7,.048,.125)
+   if(profile.skin>=4)at(root+[0,2,4,7,9][profile.skin%5],.115,.10,.26)
    if(burst){
     ;[0,2,4,7,9,11].forEach((n,i)=>at(root+n,i*.056,.135,.48))
     engine.note(fx,now,55,.52,.24,'sine',.005,-24)
    }
   }else{
-   const tune={win:[0,2,4,7,4,9,11],lose:[4,3,1,-3],record:[0,4,7,9,11,9,14],start:[0,4,7],save:[-3,0,4],item:[4,7,9],tap:[4,7]}[type]
+   const tune={hero:[0,(profile.skin%5)+2,7+profile.skin%4],win:[0,2,4,7,4,9,11],lose:[4,3,1,-3],record:[0,4,7,9,11,9,14],start:[0,4,7],save:[-3,0,4],item:[4,7,9],tap:[4,7]}[type]
    tune?.forEach((n,i)=>at(n,i*(type==='lose'?.155:.095),.18,i===tune.length-1?.67:.3))
   }
  }

@@ -4,6 +4,14 @@
 
 Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
 
+## Colección y ligas · versión 4.0
+
+En Tienda puedes ver los 20 personajes antes de gastar monedas. En Colección puedes equiparlos y desbloquear dos auras con 5 y 10 fragmentos. Los cambios son visuales y no afectan a la física.
+
+Abre un cofre diario, otro por cada serie ganada en Sky Battle y uno semanal tras la primera victoria de la semana UTC. El semanal incluye un personaje nuevo si aún te falta alguno. Cada serie ganada suma 50 trofeos, incluidas las victorias anteriores. Bronce, Plata, Oro, Diamante, Maestro y Leyenda comienzan en 0, 300, 600, 1000, 1500 y 2500 trofeos. En Ligas puedes elegir entre las arenas desbloqueadas.
+
+En Social → Progreso en la nube → Activar copia puedes generar un código privado para recuperar el perfil en otro dispositivo. Guárdalo fuera del navegador y espera a que se confirme el guardado. Cualquiera que tenga el código podrá acceder a tu perfil. El servidor guarda la copia cifrada. Recuperar sustituye el progreso local. Si dos dispositivos avanzan por separado, el juego avisa y permite guardar la segunda partida con otro código. Las copias no se fusionan.
+
 ## Modos
 
 - Clásico termina cuando pierdes la pelota.
@@ -17,7 +25,7 @@ El juego guarda en el navegador los cinco mejores resultados por modo, el nivel,
 
 ## Clasificación
 
-Cada partida individual terminada en GitHub Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Marcas públicas para editar tu alias y bandera para las próximas partidas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
+Cada partida individual terminada en GitHub Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Social → Perfil para editar tu alias y bandera para las próximas partidas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
 
 Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio, puntuación, semilla y movimientos de la plataforma. El servidor reproduce la partida y descarta los movimientos después de validar. No impide bots ni garantiza una identidad única. Conserva una huella del identificador y el mejor resultado por modo y período, con fecha, avatar, bandera y alias públicos. El primer jugador en alcanzar la marca gana el desempate. Las semanas comienzan el lunes UTC. El histórico clásico incluye las marcas anteriores. Los alias pueden repetirse. Al borrar los datos del navegador se pierde la identidad local.
 

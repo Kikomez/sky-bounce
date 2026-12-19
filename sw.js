@@ -1,6 +1,6 @@
-const release='3.2.1'
+const release='4.0.0'
 const cacheName='sky-bounce-'+release
-const files=['index.html','sky.webp','portrait.webp','pixel.woff2','game.js','physics.js','music.js','battle.js','ocean.webp','jungle.webp','lava.webp','neon.webp','style.css','icon.png','small.png','app.webmanifest']
+const files=['index.html','sky.webp','portrait.webp','pixel.woff2','game.js','physics.js','music.js','battle.js','ocean.webp','jungle.webp','lava.webp','neon.webp','style.css','club.css','club.js','cloud.js','heroes.webp','temple.webp','frost.webp','shrine.webp','astral.webp','icon.png','small.png','app.webmanifest']
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  // A new release must not reuse responses from the browser's HTTP cache.

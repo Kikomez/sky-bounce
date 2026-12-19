@@ -100,18 +100,21 @@ async function battle(req,db,json){
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('battle:'+data.key))
  const id=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
  const {op,alias,code}=data
+ const hero=Number.isInteger(data.hero)&&data.hero>=0&&data.hero<20?data.hero:0
  const stmt=(sql,...args)=>db.prepare(sql).bind(...args)
  if(op==='records'){
   const history=await stmt('SELECT champion,opponent,finished,tally,winner=? AS won FROM battle_results WHERE winner=? OR loser=? ORDER BY finished DESC LIMIT 10',id,id,id).all()
   const top=await stmt('SELECT champion,count(*) AS wins,max(finished) AS recent FROM battle_results GROUP BY winner ORDER BY wins DESC,recent LIMIT 10').all()
-  return json({history:history.results,top:top.results})
+  const monday=(dayOf()-(dayOf()+3)%7)*86400000
+  const stats=await stmt('SELECT count(*) AS wins,count(CASE WHEN finished>=? THEN 1 END) AS weekly FROM battle_results WHERE winner=?',monday,id).first()
+  return json({history:history.results,top:top.results,...stats,week:week(dayOf())})
  }
  const validName=typeof alias==='string'&&/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)
  const now=Date.now()
  if(op==='create'){
   if(!validName)return json({},400)
   const room=Array.from(crypto.getRandomValues(new Uint8Array(7)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('')
-  const s={...freshSeries(),players:[id],names:[alias],seen:[now,0]}
+  const s={...freshSeries(),players:[id],heroes:[hero],names:[alias],seen:[now,0]}
   await db.batch([stmt('DELETE FROM battle_rooms WHERE expires<?',now),
    stmt('INSERT INTO battle_rooms VALUES(?,0,?,?)',room,now+roomTTL,JSON.stringify(s))])
   return json({code:room})
@@ -125,7 +128,7 @@ async function battle(req,db,json){
   if(op==='join'&&me<0){
    if(s.players.length===2||s.closed)return json({},409)
    if(!validName)return json({},400)
-   s.players.push(id);s.names.push(alias);me=1
+   s.players.push(id);s.names.push(alias);s.heroes??=[0];s.heroes.push(hero);me=1
   }
   if(me<0&&op!=='watch')return json({},403)
   const before=s.winner
@@ -173,12 +176,32 @@ async function playerId(key){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
 }
+// The recovery secret stays on the device. Only encrypted snapshots reach D1.
+async function backup(req,db,json){
+ if(req.method!=='POST'||req.headers.get('Origin')!==origin)return json({},403)
+ if(!req.headers.get('Content-Type')?.startsWith('application/json')||Number(req.headers.get('Content-Length'))>26000)return json({},400)
+ const {token,op,version,payload}=await req.json().catch(()=>null)||{}
+ if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return json({},403)
+ const owner=await playerId('backup:'+token)
+ if(op==='read'){
+  const row=await db.prepare('SELECT version,updated,payload FROM progress_backups WHERE owner=?').bind(owner).first()
+  return row?json(row):json({},404)
+ }
+ if(op!=='save'||!Number.isSafeInteger(version)||version<0||typeof payload!=='string'||!/^[a-zA-Z0-9+/=]{40,24576}$/.test(payload))return json({},400)
+ const now=Date.now()
+ const result=version===0?
+  await db.prepare('INSERT OR IGNORE INTO progress_backups VALUES(?,1,?,?)').bind(owner,now,payload).run():
+  await db.prepare('UPDATE progress_backups SET version=version+1,updated=?,payload=? WHERE owner=? AND version=?').bind(now,payload,owner,version).run()
+ return result.meta.changes?json({version:version+1,updated:now}):json({},409)
+}
+
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname
  const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'}
  const json=(data,status=200)=>Response.json(data,{headers,status})
  const db=env.DB,day=dayOf()
  if(req.method==='OPTIONS')return new Response(null,{headers,status:204})
+ if(path==='/backup')return backup(req,db,json)
  if(path==='/battle')return battle(req,db,json)
  const mode=Number(url.searchParams.get('mode')||0)
  if(!Number.isInteger(mode)||!modes[mode])return json({},400)
@@ -209,7 +232,7 @@ export default {async fetch(req,env){
  const {alias,points,key,seed,inputs,country,avatar,runId=crypto.randomUUID()}=await req.json().catch(()=>null)||{}
  if(typeof runId!=='string'||!/^[0-9a-f-]{32,36}$/.test(runId)||typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||
  typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)||typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
- !Number.isInteger(avatar)||avatar<0||avatar>3||!Number.isInteger(seed)||seed<0||seed>4294967295||
+ !Number.isInteger(avatar)||avatar<0||avatar>19||!Number.isInteger(seed)||seed<0||seed>4294967295||
  (mode===5&&(seed>day||seed<19000))||typeof inputs!=='string'||inputs.length>144000||!Number.isSafeInteger(points)||points<0)return json({},400)
  let tape
  try{tape=atob(inputs)}catch{return json({},400)}
