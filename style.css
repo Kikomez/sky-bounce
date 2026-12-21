@@ -181,3 +181,8 @@ header:has(.surpassed)~#hud #score{color:#fff46c;text-shadow:0 4px #a44511,0 0 2
  #category{grid-template-columns:repeat(6,1fr)}
  #category button{font-size:min(2.4vw,20px)}
 }
+#goals{position:absolute;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px;font-size:clamp(12px,1.9dvh,17px);text-shadow:none}
+#goals span{padding:3px 8px;border-radius:7px;background:#160b4ccc;color:#dfe6ff;white-space:nowrap}
+#goals .done{color:#7dffb0}
+#goals .dare{background:#ffd23a;color:#3a1500}
+@media(max-height:480px) and (orientation:landscape){#goals{left:12px;right:auto;bottom:12px;flex-direction:column;align-items:flex-start;gap:4px}}

@@ -63,9 +63,11 @@ for(const mode of [0,4,5]){
   }
   return {r,mark:{rules,runId:crypto.randomUUID(),alias:'Eva',key:'d'.repeat(64),points:r.points,seed,country:'',avatar:0,inputs:btoa(tape)}}
  }
- const before=staged(44),after=staged(45)
+ const before=staged(44),after=staged(45),goals=staged(46)
  assert.equal(before.r.stage,null);assert.ok(after.r.stage)
- for(const {mark} of [before,after])assert.equal((await call(mode,mark)).status,200)
+ assert.equal(after.r.goals,null);assert.ok(goals.r.tier>1)
+ for(const {mark} of [before,after,goals])assert.equal((await call(mode,mark)).status,200)
+ assert.equal((await call(mode,{...goals.mark,rules:45,runId:crypto.randomUUID()})).status,400)
  assert.equal((await call(mode,{...after.mark,rules:44,runId:crypto.randomUUID()})).status,400)
 }
 console.log('Reglas de etapas OK')

@@ -155,10 +155,74 @@ function stageFlight(s,b,dt,event){
  if(dx*dx+dy*dy*3>.005)return
  s.points+=starPoints;stage.star=null;stage.starAt=s.tick+30
  event('star',star,starPoints)
+ goalStep(s,6,event,star)
 }
-function createRun(mode,seed,rules=45){
+// Rules 46 add goals in sets of three to the staged modes. Kinds: 0 perfects,
+// 1 rebounds, 2 items, 3 perfects in a row, 4 fire, 5 stages, 6 stars.
+const goalTrim=.006
+const goalBonus=tier=>10*Math.min(5,tier)
+const starsNear=s=>s.stage?.kind===2&&s.stage.end-s.hits>=12||s.queue[0]===2
+function newGoals(s,random){
+ const t=++s.tier,pool=[[0,Math.min(15,3+2*t)],[1,Math.min(35,10+5*t)],[2,Math.min(3,1+Math.floor(t/2))],[3,Math.min(8,2+t)]]
+ if(t>1)pool.push([4,t>3?2:1])
+ if(t>1&&s.stage)pool.push([5,t>3?2:1])
+ if(t>1&&starsNear(s))pool.push([6,t>3?3:2])
+ s.goals=[]
+ while(s.goals.length<3){
+  const [kind,need]=pool.splice(Math.floor(random()*pool.length),1)[0]
+  s.goals.push({kind,need,have:0,done:false})
+ }
+}
+function goalStep(s,kind,event,b,amount=1){
+ const goal=s.goals?.find(g=>g.kind===kind&&!g.done)
+ if(!goal)return
+ goal.have=amount?goal.have+amount:0
+ if(goal.have<goal.need)return
+ goal.done=true
+ event('goal',goal,0)
+}
+// Settle a complete set at the end of the tick, also when a star or an item
+// completes it in mid-air.
+function goalSettle(s,random,event,b){
+ if(!s.goals.every(g=>g.done))return
+ const reward=goalBonus(s.tier)
+ s.points+=reward;s.offer=reward
+ newGoals(s,random)
+ event('tier',b,reward)
+}
+function goalHit(s,b,perfect,random,event){
+ const dare=s.dare
+ if(dare){
+  dare.left--;if(perfect)dare.have++
+  if(dare.have>=dare.need){s.dare=null;s.points+=dare.reward;event('dareWon',b,dare.reward)}
+  else if(dare.have+dare.left<dare.need){s.dare=null;event('dareLost',b,0)}
+ }
+ goalStep(s,1,event,b)
+ if(perfect)goalStep(s,0,event,b)
+ goalStep(s,3,event,b,perfect?1:0)
+ if(s.fire===600)goalStep(s,4,event,b)
+}
+// The golden capsule offers double or nothing. Letting it fall declines it.
+function giftTick(s,dt,event){
+ const gift=s.gift
+ if(gift){
+  gift.y+=dt*.41
+  if(gift.y<.8)return
+  s.gift=null
+  if(Math.abs(s.p-gift.x)>=s.width/2+.03)return
+  s.dare={need:5,left:10,have:0,reward:gift.reward}
+  event('dare',gift,0)
+  return
+ }
+ if(!s.offer||s.dare||s.power||s.stage?.kind===4)return
+ // Leave room for the whole challenge before a possible turbo.
+ const left=(s.stage?.end??firstStageAt)-s.hits
+ if((!s.queue.length||s.queue[0]===4)&&left<14)return
+ s.gift={x:s.p<.5?.75:.25,y:.2,reward:s.offer};s.offer=0
+}
+function createRun(mode,seed,rules=46){
  const duo=mode===3
- return {mode,seed,rules,stages:rules>=45&&(mode===0||mode===4||mode===5),stage:null,queue:[],lap:-1,flex:1,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
+ return {mode,seed,rules,stages:rules>=45&&(mode===0||mode===4||mode===5),stage:null,queue:[],lap:-1,flex:1,goals:null,tier:0,offer:0,gift:null,dare:null,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
   shield:false,fire:0,slow:0,magnet:0,wide:0,p:.5,width:duo?.39:.23,duo,balls:duo?[duoBall(0,.35,.5,136,.1),duoBall(1,.65,0,136,-.1)]:[freshBall()],over:false,power:null}
 }
 function advance(s,input,event=()=>{}){
@@ -167,10 +231,13 @@ function advance(s,input,event=()=>{}){
  const hard=s.mode===2,timed=s.mode===1
  s.tick++
  if(s.chaos)chaosTick(s)
+ const goals=s.stages&&s.rules>=46
+ if(goals&&!s.goals)newGoals(s,random)
  for(const k of ['slow','magnet','wide','fire'])if(s[k])s[k]--
  const level=Math.min(1,s.hits/36)
  s.width=(hard?.17:.23)-.065*level
  if(s.stage){stageTick(s,random);s.width=(s.width-.006-.004*Math.min(5,s.lap))*s.flex}
+ if(s.tier>1)s.width-=goalTrim
  if(s.wide)s.width+=.13
  s.p=Math.max(s.width/2,Math.min(1-s.width/2,input/255))
  const dt=(s.slow?.68:1)/60
@@ -181,10 +248,12 @@ function advance(s,input,event=()=>{}){
    if(Math.abs(s.p-u.x)<s.width/2+.03){
     s[u.kind]=u.kind==='shield'?true:420
     event('item',u)
+    if(goals)goalStep(s,2,event,u)
    }
    s.power=null
   }
  }
+ if(goals)giftTick(s,dt,event)
  for(const b of [...s.balls]){
   const old=b.y
   b.vy+=dt*b.g;b.y+=dt*b.vy;b.x+=dt*b.vx
@@ -197,7 +266,7 @@ function advance(s,input,event=()=>{}){
    const miss=Math.abs(b.x-s.p)>s.width/2+.016
    if(miss&&s.chaos){s.bonus=false;if(s.hazard)s.hazard.defense=0}
    if(miss&&!s.shield){s.combo=0;continue}
-   if(miss){s.shield=false;s.combo=0;event('save',b)}
+   if(miss){s.shield=false;s.combo=0;event('save',b);if(goals)goalStep(s,3,event,b,0)}
    else{
     const perfect=Math.abs(offset)<.16
     s.hits++;s.combo=perfect?s.combo+1:0
@@ -209,8 +278,18 @@ function advance(s,input,event=()=>{}){
     s.points+=gain
     event(perfect?'perfect':'hit',b,gain)
     if(s.chaos)chaosHit(s,b,perfect,event)
-    if(s.stages&&s.hits>=(s.stage?.end??firstStageAt)){nextStage(s,random);event('stage',b,0)}
-    if(!hard&&s.hits%6===4&&!s.power){
+    if(goals)goalHit(s,b,perfect,random,event)
+    if(s.stages&&s.hits>=(s.stage?.end??firstStageAt)){
+     const passed=s.stage
+     nextStage(s,random);event('stage',b,0)
+     if(goals){
+      if(passed)goalStep(s,5,event,b)
+      // Never leave a star goal waiting for a whole lap.
+      const late=s.goals.find(g=>g.kind===6&&!g.done)
+      if(late&&!starsNear(s)){late.kind=s.goals.some(g=>g.kind===0)?s.goals.some(g=>g.kind===1)?2:1:0;late.need=late.kind===2?1:5;late.have=0}
+     }
+    }
+    if(!hard&&s.hits%6===4&&!s.power&&!s.gift){
      s.power={x:.15+random()*.7,y:.23,kind:['wide','slow','magnet','shield'][Math.floor(random()*4)]}
     }
    }
@@ -227,5 +306,6 @@ function advance(s,input,event=()=>{}){
    else s.balls.splice(s.balls.indexOf(b),1)
   }
  }
+ if(goals)goalSettle(s,random,event,s.balls[0])
  s.over=!s.balls.length||(timed&&s.tick>=3600)||s.tick>=108000
 }

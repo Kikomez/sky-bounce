@@ -435,7 +435,7 @@ const builtAt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'sho
 $('help').onclick=()=>{
  const update=location.protocol==='file:'?'':'<a href="./actualizar.html">Buscar actualizaciones</a>'
  const details='<div class="version"><b>Versión '+build.content+'</b><time datetime="'+build.dataset.built+'">'+builtAt+' · hora local</time>'+update+'</div>'
- modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>En Clásico, Duelo y Reto diario, desde los 36 rebotes se suceden etapas en orden variable: el viento empuja la pelota, la luna la frena, las estrellas dan 2 puntos si las alcanzas, la base cambia de tamaño y el turbo dobla los puntos.</p><p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> En Multibola alterna dos pelotas. Tras el primer fallo, devuelve dos veces lo que quede en juego, sin puntuar, para recuperar la perdida. Con 30 rebotes se une una tercera pelota. El segundo fallo termina la partida. En Multibola no hay objetos ni Fuego.</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p>En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
+ modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>En Clásico, Duelo y Reto diario, desde los 36 rebotes se suceden etapas en orden variable: el viento empuja la pelota, la luna la frena, las estrellas dan 2 puntos si las alcanzas, la base cambia de tamaño y el turbo dobla los puntos.</p><p>En esos modos tienes tres objetivos a la vez. Al completarlos ganas puntos y llegan otros más difíciles. Si recoges la cápsula dorada aceptas un doble o nada: 5 perfectos en 10 rebotes repiten el premio. Si no lo logras, sigues jugando sin perder puntos.</p><p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> En Multibola alterna dos pelotas. Tras el primer fallo, devuelve dos veces lo que quede en juego, sin puntuar, para recuperar la perdida. Con 30 rebotes se une una tercera pelota. El segundo fallo termina la partida. En Multibola no hay objetos ni Fuego.</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p>En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
 }
 function pause(){
  if(state!=='play')return
@@ -447,7 +447,7 @@ $('pause').onclick=pause
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 window.onblur=pause
 // Play by the newest rules only once the server has confirmed that it can verify them.
-const serverRules=()=>publishedGame?get('skyRules',43):45
+const serverRules=()=>publishedGame?get('skyRules',43):46
 function start(){
  mode('play')
  if(selected===4&&cpuLevel!==null)duelSeed=Math.floor(random()*4294967296)
@@ -456,7 +456,7 @@ function start(){
  run.previous=scores[0]?.points||0
  run.dueling=challenge;tape='';acc=until=0;input=.5;particles=[];msg=''
  $('score').textContent='0';$('bonus').textContent=''
- $('hint').textContent='← Mueve la base →'
+ $('hint').textContent='← Mueve la base →';showGoals(run)
  soundtrack.cue('start')
 }
 $('play').onclick=()=>selected===4?duel():start()
@@ -475,6 +475,7 @@ onkeydown=e=>{
 onkeyup=e=>keys[e.code]=false
 function effect(type,b,gain){
  const r=run,perfect=type==='perfect'
+ if(goalEffect(type,b,gain,r))return
  if(perfect&&profile.burst)r.spark={tick:r.tick,x:b.x}
  msg=type==='save'?'¡Salvada!':type==='item'?items[b.kind]:perfect?'¡Perfecto! +'+gain:'+'+gain
  until=r.tick+28
@@ -490,7 +491,7 @@ function effect(type,b,gain){
    if(r.lastStage===4)r.turbos=(r.turbos||0)+1
   }
   r.lastStage=r.stage.kind;soundtrack.mood(r.stage.kind)
-  msg='¡'+stageName(r.stage)+'!';until=r.tick+100;soundtrack.cue('milestone')
+  notify(r,'¡'+stageName(r.stage)+'!',90);soundtrack.cue('milestone')
   if(profile.world<5)world((backdrop+1)%Math.min(5,level()))
   return
  }
@@ -524,7 +525,8 @@ function tick(){
  for(const a of particles){a.life-=1/60;a.x+=a.vx/60;a.y+=a.vy/60;a.vy+=.03}
  particles=particles.filter(a=>a.life>0)
  $('score').textContent=r.points
- $('bonus').textContent=r.tick<until?msg:r.combo?'✦ ×'+r.combo:''
+ showGoals(r)
+ $('bonus').textContent=currentNotice(r)??(r.tick<until?msg:r.combo?'✦ ×'+r.combo:'')
  const flags=Object.entries(items).filter(([k])=>r[k]).map(([k,v])=>v+(k==='shield'?'':' '+Math.ceil(r[k]/60)))
  if(r.fire)flags.unshift('🔥 ×3 · '+Math.ceil(r.fire/60)+' s')
  const note=r.cpu?'CPU '+r.cpu.name+' · '+(r.points>target?'¡Superada!':'Ganas con '+(target+1)+' pts'):r.duo?(r.recover?'Rescate · Faltan '+r.recover+' rebotes':(r.balls.length===3?'Mantén las tres':'Mantén las dos')+(r.rescueUsed?' · Sin rescate':' · 1 rescate'))+(r.dueling?' · Meta '+(target+1):''):selected===1?Math.ceil((3600-r.tick)/60)+' s'+(r.dueling?' · Meta '+(target+1):''):r.stage?stageNote(r)+(r.dueling?r.points>target?' · ¡Superado!':' · Meta '+(target+1):''):r.dueling?(r.points>target?'¡Superado!':'Meta '+(target+1)):r.tick<90?'← Mueve la base →':modes[selected]
@@ -575,6 +577,7 @@ function render(t){
    const label=items[u.kind],w=ctx.measureText(label).width+14
    ctx.fillStyle='#89ffff';ctx.fillRect(x-w/2,y-12,w,24);ctx.fillStyle='#110539';ctx.fillText(label,x,y+5)
   }
+  drawGift(ctx,r,L,0,A,H)
   if(r.cpu)drawCPU(r.cpu)
   drawChaos(ctx,r,L,0,A,H)
   pad(L+r.p*A,.79*H+.023*A,r.width*A)
