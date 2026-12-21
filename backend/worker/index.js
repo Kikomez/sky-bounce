@@ -122,9 +122,43 @@ function advanceDuo(s,input,event){
  }
  s.over=s.tick>=108000
 }
-function createRun(mode,seed,rules=44){
+// Rules 45 add stages to Classic, Duel and the daily challenge once the speed
+// peaks: 0 wind, 1 moon, 2 stars, 3 changing base, 4 turbo. Clients and server
+// must agree bit by bit, so use only basic arithmetic and Math.sqrt here.
+const firstStageAt=36,starPoints=2
+function nextStage(s,random){
+ if(!s.queue.length){
+  const order=[0,1,2,3,4]
+  for(let i=4;i>0;i--){
+   const j=Math.floor(random()*(i+1)),kind=order[i]
+   order[i]=order[j];order[j]=kind
+  }
+  if(order[0]===s.stage?.kind)order.push(order.shift())
+  s.queue=order;s.lap++
+ }
+ const kind=s.queue.shift()
+ s.stage={kind,at:s.tick,end:s.hits+(kind===4?10:20),wind:random()<.5?-1:1,star:null,starAt:s.tick+30}
+}
+function stageTick(s,random){
+ const stage=s.stage,phase=((s.tick-stage.at+60)%240)/120
+ const target=stage.kind===3?1+.3*(1-2*Math.abs(phase-1)):1
+ s.flex+=(target-s.flex)*.08
+ if(stage.kind!==2)return
+ if(stage.star&&s.hits>=stage.star.until){stage.star=null;stage.starAt=s.tick+20}
+ if(!stage.star&&s.tick>=stage.starAt)stage.star={x:.12+random()*.76,y:.3+random()*.2,until:s.hits+3}
+}
+function stageFlight(s,b,dt,event){
+ const stage=s.stage,star=stage.star
+ if(stage.kind===0)b.vx=Math.max(-.98,Math.min(.98,b.vx+dt*stage.wind*(.5+.08*s.lap)))
+ if(!star)return
+ const dx=b.x-star.x,dy=b.y-star.y
+ if(dx*dx+dy*dy*3>.005)return
+ s.points+=starPoints;stage.star=null;stage.starAt=s.tick+30
+ event('star',star,starPoints)
+}
+function createRun(mode,seed,rules=45){
  const duo=mode===3
- return {mode,seed,rules,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
+ return {mode,seed,rules,stages:rules>=45&&(mode===0||mode===4||mode===5),stage:null,queue:[],lap:-1,flex:1,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
   shield:false,fire:0,slow:0,magnet:0,wide:0,p:.5,width:duo?.39:.23,duo,balls:duo?[duoBall(0,.35,.5,136,.1),duoBall(1,.65,0,136,-.1)]:[freshBall()],over:false,power:null}
 }
 function advance(s,input,event=()=>{}){
@@ -135,7 +169,9 @@ function advance(s,input,event=()=>{}){
  if(s.chaos)chaosTick(s)
  for(const k of ['slow','magnet','wide','fire'])if(s[k])s[k]--
  const level=Math.min(1,s.hits/36)
- s.width=(hard?.17:.23)-.065*level+(s.wide?.13:0)
+ s.width=(hard?.17:.23)-.065*level
+ if(s.stage){stageTick(s,random);s.width=(s.width-.006-.004*Math.min(5,s.lap))*s.flex}
+ if(s.wide)s.width+=.13
  s.p=Math.max(s.width/2,Math.min(1-s.width/2,input/255))
  const dt=(s.slow?.68:1)/60
  if(s.power){
@@ -153,6 +189,7 @@ function advance(s,input,event=()=>{}){
   const old=b.y
   b.vy+=dt*b.g;b.y+=dt*b.vy;b.x+=dt*b.vx
   if(s.chaos)chaosContact(s,b,dt,event)
+  if(s.stage)stageFlight(s,b,dt,event)
   if(s.magnet&&b.vy>0&&b.y>.55)b.x+=(s.p-b.x)*.085
   if(b.x<.023||b.x>.977){b.x=Math.min(.977,Math.max(.023,b.x));b.vx=-b.vx}
   if(old<.79&&b.y>=.79){
@@ -168,18 +205,22 @@ function advance(s,input,event=()=>{}){
     s.maxCombo=Math.max(s.maxCombo,s.combo)
     if(!hard&&s.combo%5===3)s.shield=true
     if(s.combo&&s.combo%5===0)s.fire=600
-    const gain=(perfect?2:1)*(s.fire?3:1)
+    const gain=(perfect?2:1)*(s.fire?3:1)*(s.stage?.kind===4?2:1)
     s.points+=gain
     event(perfect?'perfect':'hit',b,gain)
     if(s.chaos)chaosHit(s,b,perfect,event)
+    if(s.stages&&s.hits>=(s.stage?.end??firstStageAt)){nextStage(s,random);event('stage',b,0)}
     if(!hard&&s.hits%6===4&&!s.power){
      s.power={x:.15+random()*.7,y:.23,kind:['wide','slow','magnet','shield'][Math.floor(random()*4)]}
     }
    }
    b.y=.79;b.g=(hard?5:3.15)+level*5
-   b.vy=-Math.sqrt(2*b.g*(.51+random()*.06))
+   const kind=s.stage?.kind
+   if(s.stage)b.g*=(kind===1?.6:kind===4?1.6:1)*(1+.06*Math.min(5,s.lap))
+   b.vy=-Math.sqrt(2*b.g*((kind===1?.55:.51)+random()*.06))
    const dir=miss||Math.abs(offset)<.1?(Math.sign(b.vx)||(random()<.5?-1:1)):Math.sign(offset)
    b.vx=dir*((hard?.52:.31)+.35*level+.12*random()+Math.min(.2,Math.abs(offset)*.35))
+   if(kind===1)b.vx*=.8
   }
   if(b.y>1.04){
    if(timed)Object.assign(b,freshBall())
@@ -311,7 +352,7 @@ async function battle(req,db,json){
   const top=await stmt('SELECT coalesce((SELECT name FROM pilots WHERE id=winner),champion) champion,count(*) AS wins,max(finished) AS recent FROM battle_results GROUP BY winner ORDER BY wins DESC,recent LIMIT 10').all()
   const monday=(dayOf()-(dayOf()+3)%7)*86400000
   const stats=await stmt('SELECT count(*) AS wins,count(CASE WHEN finished>=? THEN 1 END) AS weekly FROM battle_results WHERE winner=?',monday,id).first()
-  return json({history:history.results,top:top.results,...stats,week:week(dayOf()),rules:44})
+  return json({history:history.results,top:top.results,...stats,week:week(dayOf()),rules:45})
  }
  const validName=typeof alias==='string'&&/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)
  const now=Date.now()
@@ -475,10 +516,10 @@ export default {async fetch(req,env){
  if(typeof runId!=='string'||!/^[0-9a-f-]{32,36}$/.test(runId)||typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||
  typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)||typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
  !Number.isInteger(avatar)||avatar<0||avatar>19||!Number.isInteger(seed)||seed<0||seed>4294967295||
- (mode===3&&rules!==43&&rules!==44)||(mode===5&&(seed>day||seed<19000))||typeof inputs!=='string'||inputs.length>144000||!Number.isSafeInteger(points)||points<0)return json({},400)
+ (mode===3&&![43,44,45].includes(rules))||(mode===5&&(seed>day||seed<19000))||typeof inputs!=='string'||inputs.length>144000||!Number.isSafeInteger(points)||points<0)return json({},400)
  let tape
  try{tape=atob(inputs)}catch{return json({},400)}
- const run=createRun(mode,seed,rules===43?43:44)
+ const run=createRun(mode,seed,rules===44||rules===45?rules:43)
  for(let i=0;i<tape.length;i++){
   if(run.over)return json({},400)
   advance(run,tape.charCodeAt(i))

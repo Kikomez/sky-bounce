@@ -25,7 +25,7 @@ function cpuMenu(){
  }
 }
 function cpuReplay(level,seed){
- const bot=createRun(4,seed),inputs=[]
+ const bot=createRun(4,seed,serverRules()),inputs=[]
  let rng=seed
  const next=()=>((rng=(Math.imul(rng,1664525)+1013904223)>>>0)/4294967296)
  const best=Math.max(scores[0]?.points||0,get('skyScores',[])[0]?.points||0)
@@ -42,7 +42,7 @@ function cpuReplay(level,seed){
   const input=Math.round(255*Math.max(0,Math.min(1,p)))
   inputs.push(input);advance(bot,input)
  }
- return {name:['Brisa','Nova','Titán'][level],inputs,model:createRun(4,seed),score:bot.points}
+ return {name:['Brisa','Nova','Titán'][level],inputs,model:createRun(4,seed,serverRules()),score:bot.points}
 }
 function drawCPU(cpu){
  const m=cpu.model,w=Math.min(A*.22,H*.135),h=w*.87,x=L+A-w-8,y=H*.126

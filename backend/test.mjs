@@ -52,6 +52,23 @@ assert.equal((await call(3,three.mark)).status,200)
 assert.equal((await call(3,{...three.mark,rules:43,runId:crypto.randomUUID()})).status,400)
 for(const rules of [undefined,42,45])assert.equal((await call(3,{...two.mark,rules,runId:crypto.randomUUID()})).status,400)
 console.log('Reglas de Multibola OK')
+// Older clients keep their rules, and staged games only validate as such.
+for(const mode of [0,4,5]){
+ const seed=mode===5?dayOf():99
+ const staged=rules=>{
+  const r=createRun(mode,seed,rules);let tape=''
+  while(!r.over){
+   const x=r.balls[0]?.x??.5,n=Math.round(255*(r.hits<120?x:x>.5?0:1))
+   tape+=String.fromCharCode(n);advance(r,n)
+  }
+  return {r,mark:{rules,runId:crypto.randomUUID(),alias:'Eva',key:'d'.repeat(64),points:r.points,seed,country:'',avatar:0,inputs:btoa(tape)}}
+ }
+ const before=staged(44),after=staged(45)
+ assert.equal(before.r.stage,null);assert.ok(after.r.stage)
+ for(const {mark} of [before,after])assert.equal((await call(mode,mark)).status,200)
+ assert.equal((await call(mode,{...after.mark,rules:44,runId:crypto.randomUUID()})).status,400)
+}
+console.log('Reglas de etapas OK')
 const auth={key:'a'.repeat(64)}
 assert.equal((await call(0,null,'games')).status,403)
 assert.equal((await call(0,{},'games')).status,403)

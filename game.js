@@ -76,7 +76,7 @@ const icons=['🟡','🔵','🟣','🟢','🐱','🐸','🐼','🐥','🦇','�
 const worlds=['Espacio','Océano','Selva','Volcán','Neón','Templo','Glaciar','Santuario','Cosmos','Alba']
 const art=['','ocean','jungle','lava','neon','temple','frost','shrine','astral','dawn']
 const items={wide:'Gigante',slow:'Cámara lenta',magnet:'Imán',shield:'Escudo'}
-const hints=['Sobrevive y bate tu récord','Suma puntos durante 60 s','Más rápido y sin ayudas','Alterna las pelotas · Un rescate por partida','CPU, meta personal o reto por enlace','La misma semilla para todos','Obstáculos desde 10 pts · Supera el impacto y gana +3']
+const hints=['Etapas distintas desde 36 rebotes','Suma puntos durante 60 s','Más rápido y sin ayudas','Alterna las pelotas · Un rescate por partida','CPU, meta personal o reto por enlace','La misma semilla para todos','Obstáculos desde 10 pts · Supera el impacto y gana +3']
 const get=(key,def)=>{try{return JSON.parse(localStorage.getItem(key))??def}catch{return def}}
 const put=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}}
 const profile=get('skyPlayer',{xp:0,coins:0,skin:0,pad:0,trail:0,world:0,owned:[],badges:[],country:'',daily:{}})
@@ -418,7 +418,7 @@ const builtAt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'sho
 $('help').onclick=()=>{
  const update=location.protocol==='file:'?'':'<a href="./actualizar.html">Buscar actualizaciones</a>'
  const details='<div class="version"><b>Versión '+build.content+'</b><time datetime="'+build.dataset.built+'">'+builtAt+' · hora local</time>'+update+'</div>'
- modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> En Multibola alterna dos pelotas. Tras el primer fallo, devuelve dos veces lo que quede en juego, sin puntuar, para recuperar la perdida. Con 30 rebotes se une una tercera pelota. El segundo fallo termina la partida. En Multibola no hay objetos ni Fuego.</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p>En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
+ modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>En Clásico, Duelo y Reto diario, desde los 36 rebotes se suceden etapas en orden variable: el viento empuja la pelota, la luna la frena, las estrellas dan 2 puntos si las alcanzas, la base cambia de tamaño y el turbo dobla los puntos.</p><p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> En Multibola alterna dos pelotas. Tras el primer fallo, devuelve dos veces lo que quede en juego, sin puntuar, para recuperar la perdida. Con 30 rebotes se une una tercera pelota. El segundo fallo termina la partida. En Multibola no hay objetos ni Fuego.</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p>En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
 }
 function pause(){
  if(state!=='play')return
@@ -429,8 +429,8 @@ panel.oncancel=e=>{e.preventDefault();panel.close();if(!$('hub').hidden)return;s
 $('pause').onclick=pause
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 window.onblur=pause
-// Use the third ball only once the server has confirmed that it can verify it.
-const serverRules=()=>publishedGame&&get('skyRules',43)<44?43:44
+// Play by the newest rules only once the server has confirmed that it can verify them.
+const serverRules=()=>publishedGame?get('skyRules',43):45
 function start(){
  mode('play')
  if(selected===4&&cpuLevel!==null)duelSeed=Math.floor(random()*4294967296)
@@ -465,11 +465,17 @@ function effect(type,b,gain){
   msg={lost:'¡Rescate! Sin puntos',recover:'¡Un rebote más!',restored:'¡Pelota recuperada!',third:'¡Tercera pelota!'}[type]
   until=r.tick+64;soundtrack.cue(type==='restored'||type==='third'?'milestone':type==='lost'?'lose':'hit',r);return
  }
- if(type==='impact'){msg='¡Devuélvela para ganar +3!';soundtrack.cue('item');return}
+ if(type==='stage'){
+  msg='¡'+stageName(r.stage)+'!';until=r.tick+100;soundtrack.cue('milestone')
+  if(profile.world<5)world((backdrop+1)%Math.min(5,level()))
+  return
+ }
+ if(type==='star'){msg='★ +'+gain;soundtrack.cue('item',r)}
+ else if(type==='impact'){msg='¡Devuélvela para ganar +3!';soundtrack.cue('item');return}
  if(type==='bonus'){msg='';soundtrack.cue('milestone');return}
- soundtrack.cue(type,r)
+ if(type!=='star')soundtrack.cue(type,r)
  for(let i=0;i<18;i++)particles.push({x:b.x,y:b.y,vx:random()-.5,vy:-random()*.65,life:.46,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
- if(gain&&r.hits%12===0){
+ if(gain&&r.hits%12===0&&!r.stage&&!(r.stages&&r.hits===36)){
   if(profile.world<5)world((backdrop+1)%Math.min(5,level()))
   msg=worlds[backdrop]+' · '+msg
  }
@@ -497,7 +503,7 @@ function tick(){
  $('bonus').textContent=r.tick<until?msg:r.combo?'✦ ×'+r.combo:''
  const flags=Object.entries(items).filter(([k])=>r[k]).map(([k,v])=>v+(k==='shield'?'':' '+Math.ceil(r[k]/60)))
  if(r.fire)flags.unshift('🔥 ×3 · '+Math.ceil(r.fire/60)+' s')
- const note=r.cpu?'CPU '+r.cpu.name+' · '+(r.points>target?'¡Superada!':'Ganas con '+(target+1)+' pts'):r.duo?(r.recover?'Rescate · Faltan '+r.recover+' rebotes':(r.balls.length===3?'Mantén las tres':'Mantén las dos')+(r.rescueUsed?' · Sin rescate':' · 1 rescate'))+(r.dueling?' · Meta '+(target+1):''):selected===1?Math.ceil((3600-r.tick)/60)+' s'+(r.dueling?' · Meta '+(target+1):''):r.dueling?(r.points>target?'¡Superado!':'Meta '+(target+1)):r.tick<90?'← Mueve la base →':modes[selected]
+ const note=r.cpu?'CPU '+r.cpu.name+' · '+(r.points>target?'¡Superada!':'Ganas con '+(target+1)+' pts'):r.duo?(r.recover?'Rescate · Faltan '+r.recover+' rebotes':(r.balls.length===3?'Mantén las tres':'Mantén las dos')+(r.rescueUsed?' · Sin rescate':' · 1 rescate'))+(r.dueling?' · Meta '+(target+1):''):selected===1?Math.ceil((3600-r.tick)/60)+' s'+(r.dueling?' · Meta '+(target+1):''):r.stage?stageNote(r)+(r.dueling?r.points>target?' · ¡Superado!':' · Meta '+(target+1):''):r.dueling?(r.points>target?'¡Superado!':'Meta '+(target+1)):r.tick<90?'← Mueve la base →':modes[selected]
  $('hint').textContent=note+'\n'+flags.join(' · ')
  if(r.over)end()
 }
@@ -535,6 +541,7 @@ function render(t){
   ctx.fillStyle=r.fire?'#ff3a131c':'#08033638';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#ffffff38'
   if(L>1)for(let i=.17;i<.85;i+=.026)for(let xx of [L,W-L])ctx.fillRect(xx,H*i,2,7)
+  drawStage(ctx,r,L,0,A,H)
   if(r.shield)barrier(ctx,L,H*.85,A,profile.guard,t)
   if(r.spark)burstArt(ctx,profile.burst,L+A*r.spark.x,.79*H,A*.2,(r.tick-r.spark.tick)/27)
   for(const a of particles){ctx.fillStyle=a.color;ctx.fillRect(L+A*a.x,H*a.y,14*a.life,14*a.life)}
