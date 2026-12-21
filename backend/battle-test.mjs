@@ -125,4 +125,46 @@ for(let n=30;n<=1800;n+=30){
 }
 assert.deepEqual(s.log[0].points,runs.map(r=>r.points))
 assert.ok(runs.every(r=>r.shots.length>=2))
+
+const wins=async who=>(await call(who,'records')).wins
+const begin=async()=>{
+ code=(await call('d','create')).code;s=await call('e','join')
+ await call('d','sync',ready());s=await call('e','sync',ready())
+}
+code=(await call('d','create')).code
+await call('e','join')
+assert.equal((await call('e','leave')).winner,null)
+assert.equal(await wins('d'),0)
+await begin()
+now=s.start+15000;await call('d');await call('e')
+now=s.start+30100
+await submit('d',0);s=await submit('e',128)
+assert.deepEqual(s.wins,[0,1])
+// The rival leads, then leaves: the player who stays wins.
+s=await call('e','leave')
+assert.equal(s.closed,true);assert.equal(s.winner,0);assert.deepEqual(s.wins,[2,1])
+await call('e','leave');await call('d')
+assert.equal(await wins('d'),1);assert.equal(await wins('e'),0)
+const [lost]=(await call('e','records')).history
+assert.equal(lost.won,0);assert.equal(lost.tally,1)
+// Losing the connection counts once the rival has waited 20 seconds.
+await begin()
+now+=15000;assert.equal((await call('d')).winner,null)
+now+=6000;s=await call('d')
+assert.equal(s.winner,0);assert.equal(s.forfeit,true);assert.equal(await wins('d'),2)
+// Nobody wins if both were away.
+await begin()
+now+=21000;s=await call('e')
+assert.equal(s.closed,true);assert.equal(s.winner,null)
+assert.equal(await wins('d'),2);assert.equal(await wins('e'),0)
+// Leaving after the end changes nothing, and a decided last round still counts.
+await begin()
+for(let n=0;n<2;n++){
+ now=s.start+5000;await call('d');await call('e')
+ now=s.start+15000;await call('d');await call('e')
+ now=s.start+30100;await submit('d',128);s=await submit('e',0)
+}
+assert.equal(s.winner,0);assert.equal((await call('d','leave')).forfeit,undefined)
+assert.equal(await wins('d'),3);assert.equal(await wins('e'),0)
+console.log('Forfeit OK')
 console.log('Chaos sync OK',s.log[0].points,landed)

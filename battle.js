@@ -172,7 +172,7 @@ function build(c){
   icon(soundtrack.muted());mute.onclick=()=>icon(soundtrack.quickMute())
   $('exit').onclick=()=>{
    if(c.watch||c.exitUntil>performance.now())close()
-   else{c.exitUntil=performance.now()+3000;$('exit').textContent='¿Salir?'}
+   else{c.exitUntil=performance.now()+3000;$('exit').textContent='¿Salir?';notice(c)}
   }
   const move=e=>{if(e.isPrimary&&(e.pointerType!=='touch'||e.buttons))c.input=Math.max(0,Math.min(1,(e.clientX-L)/A))}
   $('pitch').onpointerdown=$('pitch').onpointermove=move
@@ -191,7 +191,7 @@ function build(c){
  s.deadline?'<small>Reto privado · '+(s.names.length===1?'Invitación válida durante 60 s':'Pulsa Listo para empezar')+'</small>':'<h2>'+c.code+'</h2><small>Comparte el código y pulsa Listo. Gana quien se lleve dos rondas.</small>')+
  '<small id="signal"></small>'+(c.watch?'<small>Estás viendo la partida</small>':'<button id="ready" class="primary">LISTO</button>')+
  '<div id="links"></div><small id="net"></small><button id="back">SALIR</button>')
- if(ended)$('champ').textContent='Gana '+s.names[s.winner]
+ if(ended)$('champ').textContent='Gana '+s.names[s.winner]+(s.forfeit?' por abandono':'')
  if(!c.watch)$('ready').onclick=()=>{c.ready=true;$('ready').disabled=true}
  for(const watch of [false,true]){
   if(!watch&&(s.deadline||ended||c.watch||s.names.length===2))continue
@@ -201,6 +201,10 @@ function build(c){
   a.target='_blank';a.rel='noopener noreferrer';a.textContent=watch?'Invitar a mirar ↗':'Retar por WhatsApp ↗'
   a.id=watch?'seeLink':'playLink';$('links').append(a)
  }
+}
+// Older servers do not count an abandoned series, so only warn when they do.
+function notice(c){
+ if($('net'))$('net').textContent=c.miss?'Reconectando…':c.s?.forfeits&&c.exitUntil>performance.now()?'Si sales, pierdes la serie':''
 }
 async function poll(c){
  if(client!==c)return
@@ -221,7 +225,7 @@ async function poll(c){
    view='closed';build(c);return
   }
  }
- if($('net'))$('net').textContent=c.miss?'Reconectando…':''
+ notice(c)
  setTimeout(()=>poll(c),view==='live'?Math.max(110,550-(performance.now()-t)):1000)
 }
 function draw(c){
@@ -247,7 +251,7 @@ function draw(c){
  function model(i){
   if(i===s.me){
    while(c.local.tick<goal){
-    c.input=Math.min(1,Math.max(0,c.input+.024*((c.keys.ArrowRight?1:0)-(c.keys.ArrowLeft?1:0))))
+    c.input=Math.min(1,Math.max(0,c.input+.024*((c.keys.ArrowRight||c.keys.KeyD?1:0)-(c.keys.ArrowLeft||c.keys.KeyA?1:0))))
     const n=Math.round(c.input*255)
     c.raw+=String.fromCharCode(n)
     advance(c.local,n,(type,b)=>{if(type==='perfect'&&profile.burst)c.local.spark={x:b.x,tick:c.local.tick};if(goal-c.local.tick<5)soundtrack.cue(type==='impact'?'item':type==='bonus'?'milestone':type,c.local)})
@@ -314,8 +318,8 @@ function draw(c){
  }else if(!seconds)label('Validando ronda…',W/2,H*.5,34)
  requestAnimationFrame(()=>draw(c))
 }
-addEventListener('keydown',e=>{if(client)client.keys[e.key]=true})
-addEventListener('keyup',e=>{if(client)client.keys[e.key]=false})
+addEventListener('keydown',e=>{if(client)client.keys[e.code]=true})
+addEventListener('keyup',e=>{if(client)client.keys[e.code]=false})
 addEventListener('blur',()=>{if(client)client.keys={}})
 $('battle').onclick=()=>lobby()
 if(invite.has('sala'))lobby(invite.get('sala'),invite.get('ver')==='1')

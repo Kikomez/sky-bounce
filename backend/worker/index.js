@@ -211,6 +211,13 @@ function settle(s,now){
   s.winner=s.wins.indexOf(2);s.ready=[false,false];s.finished=now
  }else nextRound(s,now)
 }
+// Leaving a started series loses it 2-0 or 2-1, whatever the current score.
+function forfeit(s,loser,now){
+ s.closed=true
+ if(!s.round||s.winner!==null)return
+ s.winner=1-loser;s.wins[s.winner]=2
+ s.ready=[false,false];s.finished=now;s.forfeit=true
+}
 async function community({stmt,id,data,hero,now,json,validName}){
  const {op,alias,country='',target}=data
  const tag=id.slice(0,12).toUpperCase()
@@ -342,8 +349,12 @@ async function battle(req,db,json){
   if(me<0&&op!=='watch')return json({},403)
   const before=s.winner
   if(me>=0&&!s.closed){
+   const away=now-s.seen[me]>20000
    s.seen[me]=now
-   if(op==='leave')s.closed=true
+   if(op==='leave'){
+    // A round that is already decided counts before the exit does.
+    settle(s,now);forfeit(s,me,now)
+   }
    if(data.id===s.id&&data.round===s.round){
     if(Number.isInteger(data.emoji)&&data.emoji>=0&&data.emoji<16)s.cheers[me]=[data.emoji,now]
     if(data.ready&&s.players.length===2&&(!s.round||s.winner!==null)){
@@ -375,7 +386,11 @@ async function battle(req,db,json){
      }
     }
    }
-   if(s.round&&s.winner===null&&now-s.seen[1-me]>20000)s.closed=true
+   if(!s.closed&&s.round&&s.winner===null&&now-s.seen[1-me]>20000){
+    // If both lost the connection there is no fair winner.
+    if(away)s.closed=true
+    else forfeit(s,1-me,now)
+   }
    if(!s.closed)settle(s,now)
    const change=stmt('UPDATE battle_rooms SET data=?,rev=rev+1,expires=? WHERE code=? AND rev=?',JSON.stringify(s),now+roomTTL,code,row.rev)
    let result
@@ -387,7 +402,7 @@ async function battle(req,db,json){
    if(!result.meta.changes)continue
   }
   const {players,reserved,...view}=s
-  return json({...view,me,now:Date.now()})
+  return json({...view,forfeits:true,me,now:Date.now()})
  }
  return json({},503)
 }

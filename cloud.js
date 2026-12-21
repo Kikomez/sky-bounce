@@ -6,6 +6,7 @@ function syncMessage(message){
  cloudMessage=message
  if(panel.open&&$('syncStatus'))$('syncStatus').textContent=message
 }
+const fingerprint=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),n=>n.toString(16).padStart(2,'0')).join('')
 async function cloudRequest(code,op,snapshot){
  const raw=Uint8Array.from(code.match(/../g),n=>parseInt(n,16))
  const token=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),n=>n.toString(16).padStart(2,'0')).join('')
@@ -24,7 +25,8 @@ async function cloudRequest(code,op,snapshot){
   if(op==='read'){
    const bytes=Uint8Array.from(atob(data.payload),c=>c.charCodeAt(0))
    const text=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},secret,bytes.slice(12))
-   data.saved=JSON.parse(new TextDecoder().decode(text))
+   data.text=new TextDecoder().decode(text)
+   data.saved=JSON.parse(data.text)
    const {profile:p,playerKey,alias,scores}=data.saved
    if(Array.isArray(scores)&&scores.length===6)scores.push([])
    const valid=n=>Number.isSafeInteger(n)&&n>=0
@@ -48,8 +50,20 @@ async function pushCloud(){
  const text=snapshot()
  syncMessage('Guardando…')
  try{
-  const result=await cloudRequest(cloudState.code,'save',text)
-  Object.assign(cloudState,{version:result.version,updated:result.updated,dirty:snapshot()!==text})
+  // Remember unconfirmed saves: the server may store one whose reply never arrives.
+  const mark=await fingerprint(text)
+  cloudState.sent=[...(cloudState.sent||[]).filter(v=>v!==mark),mark].slice(-20)
+  put('skyCloud',cloudState)
+  let result
+  try{result=await cloudRequest(cloudState.code,'save',text)}
+  catch(e){
+   if(e.message!=='409')throw e
+   const stored=await cloudRequest(cloudState.code,'read')
+   if(!cloudState.sent.includes(await fingerprint(stored.text)))throw e
+   cloudState.version=stored.version
+   result=await cloudRequest(cloudState.code,'save',text)
+  }
+  Object.assign(cloudState,{sent:[],version:result.version,updated:result.updated,dirty:snapshot()!==text})
   put('skyCloud',cloudState)
   syncMessage('Copia guardada · '+new Date(result.updated).toLocaleString('es'))
   if(cloudState.dirty)scheduleCloud()
@@ -83,7 +97,7 @@ function cloudPanel(){
  panel.querySelector('footer button').onclick=()=>{
   if(cloudBusy)return
   if(!cloudState.code||cloudState.conflict){
-   Object.assign(cloudState,{code:randomId(),version:0,conflict:false,dirty:true,updated:0})
+   Object.assign(cloudState,{code:randomId(),version:0,sent:[],conflict:false,dirty:true,updated:0})
    put('skyCloud',cloudState);cloudPanel()
   }
   pushCloud()

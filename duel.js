@@ -9,7 +9,7 @@ function duel(link=false,personal=false){
  }
  rowsMenu('DUELO',[
   ['Jugar contra la CPU','Rival virtual · También sin conexión',cpuMenu],
-  ['Mi propia meta','Elige la puntuación que quieres superar',()=>{target=scores[0]?.points||10;challenge=true;duel(true,true)}],
+  ['Mi propia meta','Elige la puntuación que quieres superar',()=>{target=scores[0]?.points||10;duelSeed=Math.floor(random()*4294967296);challenge=true;duel(true,true)}],
   ['Reto por enlace','Juega y comparte tu marca por WhatsApp',()=>{cpuLevel=null;challenge=false;panel.close();start()}]
  ],'Elige cómo quieres competir.')
 }
