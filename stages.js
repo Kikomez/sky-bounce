@@ -5,6 +5,13 @@ const stageInfo=[
 ]
 const stageName=stage=>stageInfo[stage.kind][0]+(stage.kind?'':stage.wind>0?' →':' ←')
 const stageNote=r=>stageName(r.stage)+' · '+(r.stage.end-r.hits)+(r.stage.end-r.hits===1?' rebote':' rebotes')
+function stageSummary(r){
+ if(!r.stages)return ''
+ const left=(r.stage?.end??firstStageAt)-r.hits,gap=left+(left===1?' rebote':' rebotes')
+ if(!r.stage)return 'A '+gap+' de la primera etapa'
+ const number=r.lap*5+5-r.queue.length
+ return 'Etapa '+number+' · Caíste en '+stageInfo[r.stage.kind][0]+'<br>A '+gap+' de '+(r.queue.length?stageInfo[r.queue[0]][0]:'otra vuelta')
+}
 function drawStage(z,r,x,y,w,h){
  const stage=r.stage
  if(!stage)return

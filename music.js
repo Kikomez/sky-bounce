@@ -47,17 +47,19 @@ const soundtrack=(()=>{
    g.gain.setValueAtTime(snare?.11:.056,t);g.gain.exponentialRampToValueAtTime(.0001,t+d)
    n.connect(f).connect(g).connect(out);n.start(t);n.stop(t+d)
   }
-  function step(id,k,t,energy){
+  function step(id,k,t,energy,mood=null){
+   // Stage moods: 0 wind, 1 moon, 2 stars, 3 changing base, 4 turbo.
+   if(mood===1)energy=0
    const s=songs[id],bar=Math.floor(k/16)%8,root=+s.bars[bar],i=k%16
-   const speed=energy===3?1.13:energy===2?1.07:1
+   const speed=(energy===3?1.13:energy===2?1.07:1)*([1,.8,1,1,1.16][mood]||1)
    const u=15/(s.bpm*speed),pos=i.toString(16)
    const play=(degree,d,v,wave='triangle',delay=0,attack=.006)=>note(out,t+delay,pitch(s,degree),d,v,wave,attack)
    if(s.kick.includes(pos)){
     note(out,t,48,.26,.30,'sine',.003,-19)
     note(out,t,74,.038,.06,'triangle',.002,-24)
    }
-   if((i===4||i===12)&&id!==1)drum(t,true)
-   if(i%4===2||energy>=2&&i%2===0||energy===3)drum(t,false)
+   if((i===4||i===12)&&id!==1&&mood!==1)drum(t,true)
+   if(mood!==1&&i%4===2||mood===4&&i%2===0||energy>=2&&i%2===0||energy===3)drum(t,false)
    if(s.bass.includes(pos))play(root-14+(i===14?4:0),u*3,.20,id===4?'triangle':'sine')
    if(i===0||i===8){
     for(const n of [0,2,4])play(root+n-7,u*10,.051,'triangle',0,u*.68)
@@ -79,6 +81,11 @@ const soundtrack=(()=>{
    if(energy>=1&&i%4===3)play(root+4,u*2,.056,'triangle')
    if(energy>=2&&i%4===0)play(root-7,u*2,.046,'square')
    if(energy===3&&i%2===1)play(root+[7,9,11,9][(i>>1)%4],u*2,.054,'sine')
+   if(mood===0&&i%2===0)play(root+[0,2,4,6,7,6,4,2][i/2],u*3,.034,'sine',0,u*.8)
+   if(mood===1&&i%8===0)play(root+7+(i?4:0),u*7,.06,'sine',0,u*1.5)
+   if(mood===2&&i%4===1)play(root+[14,18,16,21][i>>2],.16,.05,'sine')
+   if(mood===3&&i%4===0)play(root-7+(i%8?4:0),u*2,.05,'square')
+   if(mood===4&&i%4===2)play(root-7,u,.05,'sawtooth')
    return u
   }
   return {step,note}
@@ -89,7 +96,7 @@ const soundtrack=(()=>{
   Object.assign(prefs,JSON.parse(localStorage.skyMixer||'{}'))
  }catch{}
  let ac,master,fx,bus,engine,timer,active=-1,desired=0,preview=null
- let cursor=0,next=0,energy=0,barTime=[],lastCue=-1
+ let cursor=0,next=0,energy=0,feel=null,barTime=[],lastCue=-1
  function volume(){
   if(!ac)return
   const t=ac.currentTime
@@ -104,7 +111,7 @@ const soundtrack=(()=>{
   while(next<t+.115){
    if(cursor%16===0)barTime.push({time:next,root:+songs[active].bars[Math.floor(cursor/16)%8]})
    if(barTime.length>3)barTime.shift()
-   next+=engine.step(active,cursor++,next,energy)
+   next+=engine.step(active,cursor++,next,energy,preview===null?feel:null)
   }
  }
  function update(){
@@ -227,5 +234,5 @@ const soundtrack=(()=>{
   document.getElementById('mute').click()
   return prefs.mute
  }
- return {beat:()=>active<0||!ac?1:.7+.65*Math.cos(ac.currentTime*songs[active].bpm*Math.PI/30),track,intensity,cue,init,songs,synth,quickMute,muted:()=>prefs.mute}
+ return {beat:()=>active<0||!ac?1:.7+.65*Math.cos(ac.currentTime*songs[active].bpm*Math.PI/30),track,intensity,mood:kind=>{feel=kind},cue,init,songs,synth,quickMute,muted:()=>prefs.mute}
 })()

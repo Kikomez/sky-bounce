@@ -113,6 +113,7 @@ refresh()
 soundtrack.init()
 function mode(s){
  state=s;keys={};publicName()
+ if(s!=='play'&&s!=='pause')soundtrack.mood(null)
  if(s!=='play'){
   $('best').classList.remove('surpassed')
   $('hud').querySelectorAll('.confetti').forEach(bit=>bit.remove())
@@ -181,13 +182,27 @@ function choose(){
 $('choose').onclick=choose
 const badges=['Primer rebote','Fuego ×3','50 puntos','Doble órbita','Duelista']
 function daily(){
- if(profile.daily.day!==dayOf())profile.daily={day:dayOf(),hits:0,perfects:0,games:0,done:[]}
+ const day=dayOf()
+ if(profile.daily.day!==day){
+  // Stage missions are only for players who already reach the stages.
+  const staged=serverRules()>=45&&(get('skyScores',[])[0]?.points||0)>=60
+  const pick=(list,n)=>list[n%list.length]
+  profile.daily={day,hits:0,perfects:0,games:0,done:[],tasks:[
+   pick(['hits','points','games'],day),pick(['perfects','combo','items'],day+Math.floor(day/3)),
+   pick(staged?['stars','turbos','passed']:['duo','chaos','duel'],day+Math.floor(day/9))]}
+ }
  return profile.daily
 }
-const tasks=[['hits',25,'rebotes'],['perfects',10,'perfectos'],['games',3,'partidas con puntos']]
+const missions={
+ hits:[25,'Rebotes',r=>r.hits],points:[80,'Puntos en total',r=>r.points],games:[3,'Partidas con puntos',()=>1],
+ perfects:[10,'Golpes perfectos',r=>r.perfects],combo:[5,'Perfectos seguidos',r=>r.maxCombo,true],items:[4,'Objetos recogidos',r=>r.items||0],
+ stars:[5,'Estrellas en etapas',r=>r.stars||0],turbos:[1,'Turbo superado',r=>r.turbos||0],passed:[3,'Etapas superadas',r=>r.passed||0],
+ duo:[20,'Rebotes en Multibola',r=>r.duo?r.hits:0],chaos:[15,'Rebotes en Chaos',r=>r.mode===6?r.hits:0],duel:[1,'Duelo ganado',r=>r.dueling&&r.points>target?1:0]
+}
+const todayTasks=d=>(d.tasks||['hits','perfects','games']).filter(k=>missions[k]).map(k=>[k,...missions[k]])
 $('progress').onclick=()=>{
  const d=daily()
- modal('NIVEL '+level(),profile.xp%100+' / 100 XP · '+profile.coins+' 🪙<p>Misiones de hoy · +15 🪙 cada una</p>'+tasks.map(([k,n,t])=>'<div>'+t+'<b>'+Math.min(n,d[k])+'/'+n+(d.done.includes(k)?' ✓':'')+'</b></div>').join('')+'<p>Logros</p>'+badges.map((b,i)=>(profile.badges.includes(i)?'★ ':'☆ ')+b).join(' · '),[['TIENDA',()=>shop()],['MENÚ',home]])
+ modal('NIVEL '+level(),profile.xp%100+' / 100 XP · '+profile.coins+' 🪙<p>Misiones de hoy · +15 🪙 cada una</p>'+todayTasks(d).map(([k,n,t])=>'<div>'+t+'<b>'+Math.min(n,d[k]||0)+'/'+n+(d.done.includes(k)?' ✓':'')+'</b></div>').join('')+'<p>Logros</p>'+badges.map((b,i)=>(profile.badges.includes(i)?'★ ':'☆ ')+b).join(' · '),[['TIENDA',()=>shop()],['MENÚ',home]])
 }
 function shop(){club('shop')}
 const flag=c=>c?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):''
@@ -386,7 +401,7 @@ function results(r){
  const share=r.points?'<a id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent('¡Te reto a superar '+r.points+' puntos en Sky Bounce! '+link)+'">Retar por WhatsApp ↗</a>':''
  const title=r.cpu&&r.points===target?'¡EMPATE!':r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):'FIN DE PARTIDA'
  const score=r.record?'<strong class="newPoints">'+r.points+' <small>PTS</small></strong><span class="gain">'+(r.previous?'Anterior '+r.previous+' · +'+(r.points-r.previous)+' pts':'Primera marca personal')+'</span>':'<b style="font-size:1.75em">'+r.points+' pts</b><br>'
- modal(r.record?'¡NUEVO RÉCORD!':title,score+(r.cpu?'CPU '+r.cpu.name+' · '+target+' pts<br>':'')+(r.record&&r.dueling?title+'<br>':'')+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
+ modal(r.record?'¡NUEVO RÉCORD!':title,score+(r.cpu?'CPU '+r.cpu.name+' · '+target+' pts<br>':'')+(r.record&&r.dueling?title+'<br>':'')+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+(r.stages?'<br><small id="stageEnd">'+stageSummary(r)+'</small>':'')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
  if(r.record)celebrateRecord(true)
 }
 function end(){
@@ -398,9 +413,11 @@ function end(){
  if(r.points){
   scores.push({points:r.points,date:Date.now()});scores.sort((a,b)=>b.points-a.points)
   put(scoreKey(),scores.slice(0,5))
-  d.games++;d.hits+=r.hits;d.perfects+=r.perfects
-  for(const [k,n,label] of tasks)if(d[k]>=n&&!d.done.includes(k)){
-   d.done.push(k);r.coins+=15;r.prizes.push('✓ '+label)
+  for(const [k,n,label,gain,best] of todayTasks(d)){
+   d[k]=best?Math.max(d[k]||0,gain(r)):(d[k]||0)+gain(r)
+   if(d[k]>=n&&!d.done.includes(k)){
+    d.done.push(k);r.coins+=15;r.prizes.push('✓ '+label)
+   }
   }
   ;[true,r.maxCombo>=5,r.points>=50,selected===3&&r.tick>=150,r.dueling&&r.points>target].forEach((won,i)=>{
    if(won&&!profile.badges.includes(i)){profile.badges.push(i);r.prizes.push('★ '+badges[i]);r.coins+=10}
@@ -465,7 +482,14 @@ function effect(type,b,gain){
   msg={lost:'¡Rescate! Sin puntos',recover:'¡Un rebote más!',restored:'¡Pelota recuperada!',third:'¡Tercera pelota!'}[type]
   until=r.tick+64;soundtrack.cue(type==='restored'||type==='third'?'milestone':type==='lost'?'lose':'hit',r);return
  }
+ if(type==='item')r.items=(r.items||0)+1
+ if(type==='star')r.stars=(r.stars||0)+1
  if(type==='stage'){
+  if(r.lastStage!==undefined){
+   r.passed=(r.passed||0)+1
+   if(r.lastStage===4)r.turbos=(r.turbos||0)+1
+  }
+  r.lastStage=r.stage.kind;soundtrack.mood(r.stage.kind)
   msg='¡'+stageName(r.stage)+'!';until=r.tick+100;soundtrack.cue('milestone')
   if(profile.world<5)world((backdrop+1)%Math.min(5,level()))
   return

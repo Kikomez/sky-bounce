@@ -39,14 +39,14 @@ En Social → Progreso en la nube → Activar copia puedes generar un código pr
 ## Modos
 
 - Chaos añade obstáculos al modo individual.
-- Clásico termina cuando pierdes la pelota. Desde el rebote 36 se suceden cinco etapas en orden variable, también en Duelo y en el Reto diario: viento, luna, estrellas de 2 puntos, base cambiante y turbo con puntos dobles. Duran 20 rebotes, salvo el turbo, que dura 10. Cada vuelta completa es algo más difícil. Las marcas anteriores se conservan.
+- Clásico termina cuando pierdes la pelota. Desde el rebote 36 se suceden cinco etapas en orden variable, también en Duelo y en el Reto diario: viento, luna, estrellas de 2 puntos, base cambiante y turbo con puntos dobles. Duran 20 rebotes, salvo el turbo, que dura 10. Cada vuelta completa es algo más difícil. La música se adapta a cada etapa y, al terminar, se indica en cuál has caído y cuánto faltaba para la siguiente. Las marcas anteriores se conservan.
 - Contrarreloj permite volver a intentarlo durante 60 segundos.
 - Hardcore aumenta la velocidad y elimina escudos y objetos.
 - Multibola comienza con dos pelotas que llegan por turnos. La base empieza con un ancho del 39 % del campo. Los rebotes se aceleran gradualmente, con un mínimo de 0,7 s entre llegadas. Tras el primer fallo, devuelve dos veces lo que quede en juego, sin puntuar, para recuperar la perdida. Con 30 rebotes se une una tercera pelota, que respeta el mismo ritmo entre llegadas. El segundo fallo termina la partida. No hay escudos, objetos ni Fuego. Las marcas anteriores se conservan.
 - Duelo permite fijar un objetivo, competir contra una CPU local o crear un reto por enlace. Brisa es fácil, Nova adapta su objetivo a tus récords de Duelo y Clásico, y Titán es experto. Se muestra la repetición de la CPU con tu misma semilla y se compara con su puntuación final. Solo se envía la partida del jugador. Al terminar puedes enviar un enlace por WhatsApp. Quien lo recibe juega por separado con la misma semilla y modalidad de origen. El objetivo es editable. El reto diario usa siempre la semilla del día vigente.
 - Reto diario cambia a medianoche UTC. Los controles de cada jugador influyen en la trayectoria.
 
-El juego guarda en el navegador los cinco mejores resultados por modo, el nivel, las monedas y los objetos. Cada punto da 1 XP. Se abre un mundo cada 100 XP hasta el nivel 5. Los cinco mundos iniciales rotan cada 12 rebotes, o con cada etapa, entre los que tengas abiertos. Los cinco de la tienda se mantienen al equiparlos. Los logros dan 10 monedas, los récords 5 y cada misión diaria 15.
+El juego guarda en el navegador los cinco mejores resultados por modo, el nivel, las monedas y los objetos. Cada punto da 1 XP. Se abre un mundo cada 100 XP hasta el nivel 5. Los cinco mundos iniciales rotan cada 12 rebotes, o con cada etapa, entre los que tengas abiertos. Los cinco de la tienda se mantienen al equiparlos. Los logros dan 10 monedas, los récords 5 y cada misión diaria 15. Las tres misiones cambian cada día e incluyen retos de etapas si tu récord en Clásico llega a 60 puntos.
 
 ## Clasificación
 
