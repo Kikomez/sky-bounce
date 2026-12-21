@@ -154,7 +154,7 @@ function accept(c,s,latency){
  if(view==='live')return
  if(view==='closed')return
  $('players').textContent=s.names.join('  VS  ')+(s.names.length===1?' · Esperando rival…':'')
- if(s.closed){$('signal').textContent='Serie terminada · Sala cerrada';if($('ready'))$('ready').hidden=true;return}
+ if(s.closed){$('links').replaceChildren();$('signal').textContent='Serie terminada · Sala cerrada';if($('ready'))$('ready').hidden=true;return}
  if(s.me>=0){
   $('ready').disabled=s.names.length<2||s.ready[s.me]
   $('ready').textContent=s.ready[s.me]?'ESPERANDO AL RIVAL':s.winner!==null?'REVANCHA':'LISTO'

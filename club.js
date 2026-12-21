@@ -106,8 +106,9 @@ async function refreshLeague(){
  if(leagueBusy||!publishedGame||!window.getStats)return
  leagueBusy=true
  try{
-  const {wins,weekly,week}=await window.getStats()
+  const {wins,weekly,week,rules}=await window.getStats()
   if(!Number.isInteger(wins))throw Error()
+  put('skyRules',rules===44?44:43)
   leagueError=false
   if(wins!==profile.wins||week!==profile.week||weekly!==profile.weekly){
    Object.assign(profile,{wins,week,weekly});save()

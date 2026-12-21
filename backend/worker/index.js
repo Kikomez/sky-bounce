@@ -68,8 +68,10 @@ function chaosHit(s,b,perfect,event){
  }
  if(s.bonus){s.points+=3;s.bonus=false;s.reward=s.tick;event('bonus',b,3)}
 }
-// Two alternating arcs, with a single recovery per game. Opposite apexes
-// keep the player from being asked to catch two distant balls at once.
+// Alternating arcs, with a single recovery per game. Each landing is scheduled
+// after all the others, so the player never has to catch two balls at once.
+// Rules 44 add a third ball after 30 hits. Rules 43 keep two for older clients.
+const thirdBallAt=30
 function duoBall(number,x,phase,duration,velocity){
  return {number,x,y:.79-2.12*phase*(1-phase),phase,duration,vx:velocity,vy:phase-.5}
 }
@@ -94,14 +96,15 @@ function advanceDuo(s,input,event){
    continue
   }
   const offset=(b.x-s.p)/s.width,perfect=Math.abs(offset)<.16
-  const other=s.balls.find(v=>v!==b)
+  const others=s.balls.filter(v=>v!==b)
   const half=Math.round(68-26*level)
   b.phase=0;b.vy=-.5
-  b.duration=other?Math.round((1-other.phase)*other.duration)+half:2*half
+  const wait=Math.max(0,...others.map(v=>Math.round((1-v.phase)*v.duration)))
+  b.duration=others.length?wait+half:2*half
   b.vx=(Math.abs(offset)>.14?Math.sign(offset):random()<.5?-1:1)*(.13+.12*level+.055*random())
   if(s.recover){
    if(--s.recover===0){
-    s.balls.push(duoBall(s.lost,.5,.5,2*half,b.x>.5?.09:-.09))
+    s.balls.push(duoBall(s.lost,.5,.5,others.length?2*(b.duration+half):2*half,b.x>.5?.09:-.09))
     event('restored',b,0)
    }else event('recover',b,0)
    continue
@@ -111,23 +114,28 @@ function advanceDuo(s,input,event){
   s.maxCombo=Math.max(s.maxCombo,s.combo)
   const gain=perfect?2:1
   s.points+=gain;event(perfect?'perfect':'hit',b,gain)
+  if(s.rules>=44&&!s.third&&s.hits>=thirdBallAt&&s.balls.length===2){
+   s.third=true
+   const extra=duoBall(2,.5,.5,2*(b.duration+half),b.x>.5?-.09:.09)
+   s.balls.push(extra);event('third',extra,0)
+  }
  }
  s.over=s.tick>=108000
 }
-function createRun(mode,seed,legacy=false){
- const duo=mode===3&&!legacy
- return {mode,seed,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
+function createRun(mode,seed,rules=44){
+ const duo=mode===3
+ return {mode,seed,rules,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
   shield:false,fire:0,slow:0,magnet:0,wide:0,p:.5,width:duo?.39:.23,duo,balls:duo?[duoBall(0,.35,.5,136,.1),duoBall(1,.65,0,136,-.1)]:[freshBall()],over:false,power:null}
 }
 function advance(s,input,event=()=>{}){
  if(s.duo)return advanceDuo(s,input,event)
  const random=()=>((s.rng=(Math.imul(1664525,s.rng)+1013904223)>>>0)/4294967296)
- const hard=s.mode===2,multi=s.mode===3,timed=s.mode===1
+ const hard=s.mode===2,timed=s.mode===1
  s.tick++
  if(s.chaos)chaosTick(s)
  for(const k of ['slow','magnet','wide','fire'])if(s[k])s[k]--
  const level=Math.min(1,s.hits/36)
- s.width=(multi?.31:hard?.17:.23)-.065*level+(s.wide?.13:0)
+ s.width=(hard?.17:.23)-.065*level+(s.wide?.13:0)
  s.p=Math.max(s.width/2,Math.min(1-s.width/2,input/255))
  const dt=(s.slow?.68:1)/60
  if(s.power){
@@ -141,7 +149,6 @@ function advance(s,input,event=()=>{}){
    s.power=null
   }
  }
- if(multi&&s.tick===150)s.balls.push(freshBall(.5,.12))
  for(const b of [...s.balls]){
   const old=b.y
   b.vy+=dt*b.g;b.y+=dt*b.vy;b.x+=dt*b.vx
@@ -172,14 +179,14 @@ function advance(s,input,event=()=>{}){
    b.y=.79;b.g=(hard?5:3.15)+level*5
    b.vy=-Math.sqrt(2*b.g*(.51+random()*.06))
    const dir=miss||Math.abs(offset)<.1?(Math.sign(b.vx)||(random()<.5?-1:1)):Math.sign(offset)
-   b.vx=dir*((hard?.52:multi?.24:.31)+.35*level+.12*random()+Math.min(.2,Math.abs(offset)*.35))
+   b.vx=dir*((hard?.52:.31)+.35*level+.12*random()+Math.min(.2,Math.abs(offset)*.35))
   }
   if(b.y>1.04){
    if(timed)Object.assign(b,freshBall())
    else s.balls.splice(s.balls.indexOf(b),1)
   }
  }
- s.over=(!s.balls.length&&(!multi||s.tick>=150))||(timed&&s.tick>=3600)||s.tick>=108000
+ s.over=!s.balls.length||(timed&&s.tick>=3600)||s.tick>=108000
 }
 const origin='https://kikomez.github.io'
 const page='<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sky Bounce · Ranking</title><style>body{background:#100747;color:white;font:18px system-ui;margin:8vh auto;width:min(88%,440px)}h1{color:#ffdc46}li{padding:10px;border-bottom:1px solid #5546aa}strong{float:right;color:#75ffff}p a{display:inline;padding:3px;font-size:14px}a{display:block;color:#281346;text-align:center;background:#ffdc46;padding:12px;border-radius:8px;font-weight:bold;text-decoration:none}</style><h1>Sky Bounce</h1><h2>Ranking mundial</h2>'
@@ -304,7 +311,7 @@ async function battle(req,db,json){
   const top=await stmt('SELECT coalesce((SELECT name FROM pilots WHERE id=winner),champion) champion,count(*) AS wins,max(finished) AS recent FROM battle_results GROUP BY winner ORDER BY wins DESC,recent LIMIT 10').all()
   const monday=(dayOf()-(dayOf()+3)%7)*86400000
   const stats=await stmt('SELECT count(*) AS wins,count(CASE WHEN finished>=? THEN 1 END) AS weekly FROM battle_results WHERE winner=?',monday,id).first()
-  return json({history:history.results,top:top.results,...stats,week:week(dayOf())})
+  return json({history:history.results,top:top.results,...stats,week:week(dayOf()),rules:44})
  }
  const validName=typeof alias==='string'&&/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)
  const now=Date.now()
@@ -468,10 +475,10 @@ export default {async fetch(req,env){
  if(typeof runId!=='string'||!/^[0-9a-f-]{32,36}$/.test(runId)||typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||
  typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)||typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
  !Number.isInteger(avatar)||avatar<0||avatar>19||!Number.isInteger(seed)||seed<0||seed>4294967295||
- (mode===5&&(seed>day||seed<19000))||typeof inputs!=='string'||inputs.length>144000||!Number.isSafeInteger(points)||points<0)return json({},400)
+ (mode===3&&rules!==43&&rules!==44)||(mode===5&&(seed>day||seed<19000))||typeof inputs!=='string'||inputs.length>144000||!Number.isSafeInteger(points)||points<0)return json({},400)
  let tape
  try{tape=atob(inputs)}catch{return json({},400)}
- const run=createRun(mode,seed,rules!==43)
+ const run=createRun(mode,seed,rules===43?43:44)
  for(let i=0;i<tape.length;i++){
   if(run.over)return json({},400)
   advance(run,tape.charCodeAt(i))

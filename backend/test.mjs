@@ -20,7 +20,7 @@ for(let mode=0;mode<7;mode++){
   const n=Math.round(255*(r.tick<720?(r.balls[0]?.x??.5):0))
   tape+=String.fromCharCode(n);advance(r,n)
  }
- const mark={rules:43,runId:crypto.randomUUID(),alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:19,inputs:btoa(tape)}
+ const mark={rules:r.rules,runId:crypto.randomUUID(),alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:19,inputs:btoa(tape)}
  console.log(mode,r.tick,r.points,r.maxCombo)
  assert.equal((await call(mode,{...mark,avatar:20})).status,400)
  if(mode===1)assert.equal(r.tick,3600)
@@ -35,6 +35,23 @@ for(let mode=0;mode<7;mode++){
   assert.equal(rows.find(s=>s.alias==='Ana').points,r.points)
  }
 }
+// Multibola accepts both current rule sets, but no longer the original one.
+const finish=(rules,hits)=>{
+ const r=createRun(3,7,rules);let tape='',most=0
+ while(!r.over){
+  const next=r.balls.reduce((a,b)=>(1-a.phase)*a.duration<(1-b.phase)*b.duration?a:b)
+  const n=Math.round(255*(r.hits<hits?next.x:next.x>.5?0:1))
+  tape+=String.fromCharCode(n);advance(r,n);most=Math.max(most,r.balls.length)
+ }
+ return {most,mark:{rules,runId:crypto.randomUUID(),alias:'Bea',key:'c'.repeat(64),points:r.points,seed:7,country:'',avatar:0,inputs:btoa(tape)}}
+}
+const two=finish(43,45),three=finish(44,45)
+assert.equal(two.most,2);assert.equal(three.most,3)
+assert.equal((await call(3,two.mark)).status,200)
+assert.equal((await call(3,three.mark)).status,200)
+assert.equal((await call(3,{...three.mark,rules:43,runId:crypto.randomUUID()})).status,400)
+for(const rules of [undefined,42,45])assert.equal((await call(3,{...two.mark,rules,runId:crypto.randomUUID()})).status,400)
+console.log('Reglas de Multibola OK')
 const auth={key:'a'.repeat(64)}
 assert.equal((await call(0,null,'games')).status,403)
 assert.equal((await call(0,{},'games')).status,403)
