@@ -34,6 +34,7 @@ async function cloudRequest(code,op,snapshot){
       ![p.xp,p.coins,p.shards,p.claimedWins,p.wins,p.weekly].every(valid)||
       !Object.keys(gear).every(k=>p[k]===undefined||valid(p[k])&&p[k]<gear[k].length)||
       ![19,19,23,9,4].every((max,i)=>{const n=[p.skin,p.pad,p.trail,p.world,p.arena][i];return valid(n)&&n<=max})||
+      (p.mastery!==undefined&&(!p.mastery||typeof p.mastery!=='object'||Array.isArray(p.mastery)||!Object.values(p.mastery).every(valid)))||
       !Object.values(p.evolution).every(n=>valid(n)&&n<=2)||/[<>]/.test(JSON.stringify(p))||
       !Array.isArray(scores)||scores.length!==modes.length||!scores.every(list=>Array.isArray(list)&&list.every(row=>valid(row.points)))||
       typeof alias!=='string'||typeof playerKey!=='string'||!/^[a-f0-9]{64}$/.test(playerKey))throw Error('invalid')

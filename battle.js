@@ -29,7 +29,17 @@ window.friendBattle=(target,room,attacks=false)=>{
  club('home');lobby(room||'',false,target,!!room)
 }
 window.getStats=()=>request({op:'records'})
+// Settle a round once, after any late Chaos input has been reconciled.
+function settle(c){
+ if(!c?.s?.round||c.watch||c.s.me<0||c.settled===c.round)return
+ c.settled=c.round
+ if(!c.local.hits)return
+ const id=c.s.heroes?.[c.s.me]??profile.skin
+ if(earnHits(id,c.local.hits))c.unlocked=id
+ save()
+}
 function close(){
+ settle(client)
  if(client?.s?.me>=0&&!client.s.closed){
   const packet={op:'leave',code:client.code}
   request(packet).catch(()=>request(packet)).catch(()=>{})
@@ -118,6 +128,7 @@ async function records(personal){
  }catch{if(token===generation)$('list').textContent='No hay conexión.'}
 }
 function accept(c,s,latency){
+ if(c.round!==s.id+'-'+s.round||s.winner!==null||s.closed)settle(c)
  c.s=s;c.miss=0
  const estimate=s.now+latency/2-performance.now()
  if(!c.offset||!s.round||s.start>s.now)c.offset=estimate
@@ -191,7 +202,11 @@ function build(c){
  s.deadline?'<small>Reto privado · '+(s.names.length===1?'Invitación válida durante 60 s':'Pulsa Listo para empezar')+'</small>':'<h2>'+c.code+'</h2><small>Comparte el código y pulsa Listo. Gana quien se lleve dos rondas.</small>')+
  '<small id="signal"></small>'+(c.watch?'<small>Estás viendo la partida</small>':'<button id="ready" class="primary">LISTO</button>')+
  '<div id="links"></div><small id="net"></small><button id="back">SALIR</button>')
- if(ended)$('champ').textContent='Gana '+s.names[s.winner]+(s.forfeit?' por abandono':'')
+ if(ended){
+  $('champ').textContent='Gana '+s.names[s.winner]+(s.forfeit?' por abandono':'')
+  if(c.unlocked!=null)$('champ').insertAdjacentHTML('afterend',progressCard(c.unlocked,true))
+  c.unlocked=null
+ }
  if(!c.watch)$('ready').onclick=()=>{c.ready=true;$('ready').disabled=true}
  for(const watch of [false,true]){
   if(!watch&&(s.deadline||ended||c.watch||s.names.length===2))continue
@@ -254,7 +269,8 @@ function draw(c){
     c.input=Math.min(1,Math.max(0,c.input+.024*((c.keys.ArrowRight||c.keys.KeyD?1:0)-(c.keys.ArrowLeft||c.keys.KeyA?1:0))))
     const n=Math.round(c.input*255)
     c.raw+=String.fromCharCode(n)
-    advance(c.local,n,(type,b)=>{if(type==='perfect'&&profile.burst)c.local.spark={x:b.x,tick:c.local.tick};if(goal-c.local.tick<5)soundtrack.cue(type==='impact'?'item':type==='bonus'?'milestone':type,c.local)})
+    advance(c.local,n,(type,b)=>{if(type==='hit'||type==='perfect')contact(c.local,b,s.heroes?.[i]??profile.skin,type==='perfect')
+     if(type==='perfect'&&profile.burst)c.local.spark={x:b.x,tick:c.local.tick};if(goal-c.local.tick<5)soundtrack.cue(type==='impact'?'item':type==='bonus'?'milestone':type,c.local)})
     const b=c.local.balls[0]
     b.trail??=[];b.trail.push({x:b.x,y:b.y});if(b.trail.length>12)b.trail.shift()
    }
@@ -262,7 +278,9 @@ function draw(c){
   }
   const r=c.remote[i]??=battleRun(s,i)
   const target=Math.min(c.tapes[i].length,Math.max(0,Math.floor((elapsed-1000)*.06)))
-  while(r.tick<target)advance(r,c.tapes[i].charCodeAt(r.tick))
+  while(r.tick<target)advance(r,c.tapes[i].charCodeAt(r.tick),(type,b)=>{
+   if(type==='perfect'||type==='hit')contact(r,b,s.heroes?.[i]??0,type==='perfect')
+  })
   return r
  }
  function field(i,x,y,w,h,mini){
@@ -278,6 +296,7 @@ function draw(c){
   const ballSize=Math.min(w*.052,h*.08)
   const pw=r.width*w,py=y+.79*h+ballSize/2
   platform(z,x+r.p*w,py,pw,i===s.me?profile.pad:i,now/1000)
+  drawContact(z,r,x,py,w,ballSize)
   if(r.shield)barrier(z,x,y+.88*h,w,i===s.me?profile.guard:0,now/1000)
   if(r.spark)burstArt(z,profile.burst,x+r.spark.x*w,y+.79*h,w*.2,(r.tick-r.spark.tick)/27)
   if(r.power){
@@ -289,10 +308,11 @@ function draw(c){
    if(b.y>.98)continue
    if(r.fire){z.fillStyle='#ff6011';z.beginPath();z.arc(x+b.x*w,y+b.y*h,ballSize*.8,0,Math.PI*2);z.fill()}
    if(i===s.me){
+    evolvedTrail(z,b,profile.skin,x,y,w,h,ballSize)
     ribbon(z,profile.trail,b.trail||[],x,y,w,h,ballSize,r.combo,profile.skin)
     transformArt(z,x+b.x*w,y+b.y*h,ballSize,outfit(profile),now/1000)
    }
-   sprite(z,x+b.x*w,y+b.y*h,Math.max(8,Math.round(ballSize)),b.vy<0,s.heroes?.[i]??0,i===s.me?profile.evolution[profile.skin]:0)
+   movingHero(z,r,b,x+b.x*w,y+b.y*h,Math.max(8,Math.round(ballSize)),s.heroes?.[i]??0,i===s.me?profile.evolution[profile.skin]:0)
   }
   if(!mini)label([r.fire?'🔥 ×3':'',...Object.keys(items).filter(k=>r[k]).map(k=>items[k])].join(' '),x+w/2,y+h*.96,20,tint)
   const cheer=s.cheers[i]

@@ -58,10 +58,7 @@ function orb(c,x,y,d,face,id){
 }
 const palette={k:'#210b43',w:'#fff',l:'#fff79e',g:'#ffcf25',o:'#ff931c',b:'#f15124',s:'#ff9980',r:'#ff7960'}
 function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]||0){
- if(stage){
-  c.save();c.shadowColor=stage===1?'#73ffff':'#ffd633';c.shadowBlur=d*.26
-  c.fillStyle=c.shadowColor;c.beginPath();c.arc(x,y,d*.51,0,Math.PI*2);c.fill();c.restore()
- }
+ if(stage)halo(c,x,y,d,stage)
  if(id>=4&&heroAtlas.naturalWidth){
   const [a,b,w,h]=bounds[id-4],size=d*1.08/Math.max(w,h)
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.translate(x,y)
@@ -385,13 +382,17 @@ function celebrateRecord(final){
   soundtrack.cue('milestone')
  }
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!host.animate)return
- const palette=['#ffe74d','#ff8e27','#fff','#53ffe7','#ff60cc']
+ const rank=profile.evolution[profile.skin]||0
+ const palette=[formColor[rank]||'#ffe74d','#ff8e27','#fff','#53ffe7','#ff60cc']
  for(let i=0;i<(final?66:20);i++){
   const bit=document.createElement('i')
   const side=i%2?'right':'left'
   bit.className='confetti'
   bit.style.cssText='position:fixed;pointer-events:none;z-index:5;width:7px;height:12px;background:'+palette[i%5]+';'+side+':'+(Math.random()*(final?34:8))+'vw;top:-14px'
-  if(profile.party){
+  if(rank&&i%3===0){
+   bit.textContent=rank===2?'♛':motifs[profile.skin]
+   bit.style.background='none';bit.style.fontSize='22px';bit.style.color=formColor[rank]
+  }else if(profile.party){
    bit.textContent=partyIcons[profile.party];bit.style.background='none';bit.style.fontSize='20px'
    bit.style.color=ink[profile.party+2]
   }
@@ -412,8 +413,9 @@ function results(r){
  const share=r.points?'<a id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent('¡Te reto a superar '+r.points+' puntos en Sky Bounce! '+link)+'">Retar por WhatsApp ↗</a>':''
  const title=r.cpu&&r.points===target?'¡EMPATE!':r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):'FIN DE PARTIDA'
  const score=r.record?'<strong class="newPoints">'+r.points+' <small>PTS</small></strong><span class="gain">'+(r.previous?'Anterior '+r.previous+' · +'+(r.points-r.previous)+' pts':'Primera marca personal')+'</span>':'<b style="font-size:1.75em">'+r.points+' pts</b><br>'
- modal(r.record?'¡NUEVO RÉCORD!':title,score+(r.cpu?'CPU '+r.cpu.name+' · '+target+' pts<br>':'')+(r.record&&r.dueling?title+'<br>':'')+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+(r.stages?'<br><small id="stageEnd">'+stageSummary(r)+'</small>':'')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
+ modal(r.record?'¡NUEVO RÉCORD!':title,score+(r.cpu?'CPU '+r.cpu.name+' · '+target+' pts<br>':'')+(r.record&&r.dueling?title+'<br>':'')+r.hits+(r.hits===1?' rebote':' rebotes')+' · '+r.perfects+(r.perfects===1?' perfecto':' perfectos')+(r.stages?'<br><small id="stageEnd">'+stageSummary(r)+'</small>':'')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+(r.hits?progressCard(profile.skin,r.evolved):'')+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
  if(r.record)celebrateRecord(true)
+ else if(r.evolved)soundtrack.cue('fanfare')
 }
 function end(){
  mode('end')
@@ -433,6 +435,7 @@ function end(){
   ;[true,r.maxCombo>=5,r.points>=50,selected===3&&r.tick>=150,r.dueling&&r.points>target].forEach((won,i)=>{
    if(won&&!profile.badges.includes(i)){profile.badges.push(i);r.prizes.push('★ '+badges[i]);r.coins+=10}
   })
+  r.evolved=earnHits(profile.skin,r.hits)
   profile.xp+=r.points;profile.coins+=r.coins
   if(level()>previous)r.prizes.push('Nivel '+level())
   save()
@@ -446,7 +449,7 @@ const builtAt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'sho
 $('help').onclick=()=>{
  const update=location.protocol==='file:'?'':'<a href="./actualizar.html">Buscar actualizaciones</a>'
  const details='<div class="version"><b>Versión '+build.content+'</b><time datetime="'+build.dataset.built+'">'+builtAt+' · hora local</time>'+update+'</div>'
- modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>En Clásico, Duelo y Reto diario, desde los 36 rebotes se suceden etapas en orden variable: el viento empuja la pelota, la luna la frena, las estrellas dan 2 puntos si las alcanzas, la base cambia de tamaño y el turbo dobla los puntos.</p><p>En esos modos tienes tres objetivos a la vez. Al completarlos ganas puntos y llegan otros más difíciles. Si recoges la cápsula dorada aceptas un doble o nada: 5 perfectos en 10 rebotes repiten el premio. Si no lo logras, sigues jugando sin perder puntos.</p><p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> En Multibola alterna dos pelotas. Tras el primer fallo, devuelve dos veces lo que quede en juego, sin puntuar, para recuperar la perdida. Con 30 rebotes se une una tercera pelota. El segundo fallo termina la partida. En Multibola no hay objetos ni Fuego.</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p>En Colección puedes evolucionar tus personajes con fragmentos. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
+ modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>En Clásico, Duelo y Reto diario, desde los 36 rebotes se suceden etapas en orden variable: el viento empuja la pelota, la luna la frena, las estrellas dan 2 puntos si las alcanzas, la base cambia de tamaño y el turbo dobla los puntos.</p><p>En esos modos tienes tres objetivos a la vez. Al completarlos ganas puntos y llegan otros más difíciles. Si recoges la cápsula dorada aceptas un doble o nada: 5 perfectos en 10 rebotes repiten el premio. Si no lo logras, sigues jugando sin perder puntos.</p><p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> En Multibola alterna dos pelotas. Tras el primer fallo, devuelve dos veces lo que quede en juego, sin puntuar, para recuperar la perdida. Con 30 rebotes se une una tercera pelota. El segundo fallo termina la partida. En Multibola no hay objetos ni Fuego.</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p><p>Cada personaje evoluciona al completar partidas con él. Suma 100 rebotes para Épico y 400 para Legendario. En Colección también puedes usar fragmentos. Las mejoras son visuales.</p><p>En Clásico, una salvada en el extremo activa un instante de cámara lenta. Con movimiento reducido se desactiva. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
 }
 function pause(){
  if(state!=='play')return
@@ -487,6 +490,8 @@ onkeyup=e=>keys[e.code]=false
 function effect(type,b,gain){
  const r=run,perfect=type==='perfect'
  if(goalEffect(type,b,gain,r))return
+ const landed=perfect||type==='hit'||type==='recover'||type==='restored'
+ if(landed)contact(r,b,profile.skin,perfect)
  if(perfect&&profile.burst)r.spark={tick:r.tick,x:b.x}
  msg=type==='save'?'¡Salvada!':type==='item'?items[b.kind]:perfect?'¡Perfecto! +'+gain:'+'+gain
  until=r.tick+28
@@ -510,7 +515,7 @@ function effect(type,b,gain){
  else if(type==='impact'){msg='¡Devuélvela para ganar +3!';soundtrack.cue('item');return}
  if(type==='bonus'){msg='';soundtrack.cue('milestone');return}
  if(type!=='star')soundtrack.cue(type,r)
- for(let i=0;i<18;i++)particles.push({x:b.x,y:b.y,vx:random()-.5,vy:-random()*.65,life:.46,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
+ if(!landed)for(let i=0;i<18;i++)particles.push({x:b.x,y:b.y,vx:random()-.5,vy:-random()*.65,life:.46,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
  if(gain&&r.hits%12===0&&!r.stage&&!(r.stages&&r.hits===36)){
   if(profile.world<5)world((backdrop+1)%Math.min(5,level()))
   msg=worlds[backdrop]+' · '+msg
@@ -595,6 +600,7 @@ function render(t){
   if(r.cpu)drawCPU(r.cpu)
   drawChaos(ctx,r,L,0,A,H)
   pad(L+r.p*A,.79*H+.023*A,r.width*A)
+  drawContact(ctx,r,L,.79*H+.023*A,A,A*.046)
   for(const b of r.balls){
    if(profile.trail>=4)ribbon(ctx,profile.trail,b.trail||[],L,0,A,H,A*.046,r.combo,profile.skin)
    else for(const [i,a] of (b.trail||[]).entries()){
@@ -615,7 +621,8 @@ function render(t){
    ctx.fillStyle=ctx.shadowColor;ctx.beginPath();ctx.arc(L+b.x*A,b.y*H,.02*A,0,Math.PI*2);ctx.fill()
    ctx.shadowBlur=0
    transformArt(ctx,L+b.x*A,b.y*H,A*.046,outfit(profile),t)
-   sprite(ctx,L+b.x*A,b.y*H,Math.round(.046*A),b.vy<0||b.y>.7)
+   evolvedTrail(ctx,b,profile.skin,L,0,A,H,A*.046)
+   movingHero(ctx,r,b,L+b.x*A,b.y*H,Math.round(.046*A),profile.skin)
    ctx.shadowBlur=0
   }
  }
@@ -624,7 +631,7 @@ let last=0
 function frame(ms){
  const dt=Math.min(.1,(ms-last)/1000);last=ms
  if(state==='play'){
-  acc+=dt
+  acc+=dt*(run.tick<run.closeup&&!reducedMotion.matches ? .5 : 1)
   while(acc>=1/60&&state==='play'){acc-=1/60;tick()}
  }
  render(ms/1000);showSamples(ms/1000);drawDemo();requestAnimationFrame(frame)

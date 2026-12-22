@@ -155,7 +155,7 @@ const soundtrack=(()=>{
  function cue(type,run={}){
   if(document.hidden||prefs.mute)return
   const burst=type==='perfect'&&run.fire===600
-  if(prefs.vibration&&navigator.vibrate&&['perfect','save','win','record','fanfare'].includes(type))navigator.vibrate(type==='fanfare'?[36,55,65]:burst?[22,35,28]:18)
+  if(prefs.vibration&&navigator.vibrate&&['hit','perfect','save','win','record','fanfare'].includes(type))navigator.vibrate(type==='fanfare'?[36,55,65]:burst?[22,35,28]:type==='hit'?8:18)
   if(!ac||!prefs.effects)return
   const now=ac.currentTime
   if(now-lastCue<.035&&(type==='hit'||type==='perfect'))return
@@ -171,8 +171,9 @@ const soundtrack=(()=>{
    ;[4,7,11].forEach((n,i)=>at(root+n,.08+i*.075,.115,.32))
   }else if(type==='hit')at(root+[0,2,4][run.hits%3],0,.21)
   else if(type==='perfect'){
-   for(const n of [0,2,4])at(root+n,0,.108,.41)
-   at(root+7,.048,.125)
+   const rise=Math.min(7,Math.max(0,(run.combo||1)-1))
+   for(const n of [0,2,4])at(root+rise+n,0,.108,.41)
+   at(root+rise+7,.048,.125)
    if(profile.skin>=4)at(root+[0,2,4,7,9][profile.skin%5],.115,.10,.26)
    if(burst){
     ;[0,2,4,7,9,11].forEach((n,i)=>at(root+n,i*.056,.135,.48))

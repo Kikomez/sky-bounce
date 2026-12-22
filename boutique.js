@@ -151,8 +151,9 @@ function detail(k,i,origin=k){
  }
  if(mine&&skin){
   const needed=(stars+1)*5
-  info+='<p>'+(stars===2?'★ ★ Evolución máxima':'Aura '+(stars?'dorada':'turquesa')+' · '+profile.shards+'/'+needed+' ◆')+'</p>'
-  if(stars<2&&profile.shards>=needed)actions.push(['EVOLUCIONAR',()=>change(()=>{profile.shards-=needed;profile.evolution[i]=stars+1;save()})])
+  info+=progressCard(i)
+  if(stars<2)info+='<small>O usa fragmentos · '+profile.shards+'/'+needed+' ◆</small>'
+  if(stars<2&&profile.shards>=needed)actions.push(['EVOLUCIONAR · '+needed+' ◆',()=>change(()=>{profile.shards-=needed;profile.evolution[i]=stars+1;save();soundtrack.cue('fanfare')})])
  }
  actions.push(['PROBAR',()=>{fitting(look);demo.feature=k}],['VOLVER',()=>{}])
  modal(gear[k][i],'<figure class="bigItem">'+preview(k,i)+'</figure>'+info,actions)
@@ -217,7 +218,9 @@ function drawDemo(){
  if(r.over){demo.r=createRun(1,124);return}
  for(let i=0;i<steps;i++){
   const ball=r.balls[0]
-  advance(r,Math.round((demo.input??ball.x)*255),type=>{if(type==='perfect'||type==='hit')demo.flash=r.tick})
+  advance(r,Math.round((demo.input??ball.x)*255),(type,b)=>{
+   if(type==='perfect'||type==='hit'){demo.flash=r.tick;contact(r,b,look.skin,type==='perfect')}
+  })
   ball.trail??=[];ball.trail.push({x:ball.x,y:ball.y});if(ball.trail.length>12)ball.trail.shift()
  }
  demo.last+=steps*1000/60
@@ -228,7 +231,9 @@ function drawDemo(){
  if(look.trail<4)for(const v of b.trail||[])stamp(c,look.trail===2?'✦':'◆',520*v.x,290*v.y,13,look.trail===3?ink[Math.floor(v.y*20)%4]:trailInk[look.trail]||signature(look.skin))
  else ribbon(c,look.trail,b.trail||[],0,0,520,290,34,r.combo,look.skin)
  if(demo.flash)burstArt(c,look.burst,r.p*520,219,75,(r.tick-demo.flash)/30)
- sprite(c,x,y,34,b.vy<0,look.skin);transformArt(c,x,y,34,outfit(look),now/1000)
+ drawContact(c,r,0,241,520,34)
+ evolvedTrail(c,b,look.skin,0,0,520,290,34)
+ movingHero(c,r,b,x,y,34,look.skin);transformArt(c,x,y,34,outfit(look),now/1000)
  if(look.epithet||look.frame){
   c.strokeStyle=ink[look.frame+3];c.lineWidth=3;c.strokeRect(10,9,180,35)
   c.fillStyle='#160b4c';c.fillRect(12,11,176,31)

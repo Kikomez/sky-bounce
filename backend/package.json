@@ -1,6 +1,6 @@
 {
  "type":"module",
  "scripts":{
-  "test":"node test.mjs && node battle-test.mjs && node chaos-test.mjs && node duo-test.mjs && node stage-test.mjs && node goal-test.mjs && node release-test.mjs"
+  "test":"node test.mjs && node battle-test.mjs && node chaos-test.mjs && node duo-test.mjs && node stage-test.mjs && node goal-test.mjs && node evolution-test.mjs && node release-test.mjs"
  }
 }
