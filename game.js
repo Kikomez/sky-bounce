@@ -564,8 +564,9 @@ function tick(){
  input=Math.min(1,Math.max(0,input+.023*(Number(!!(keys.ArrowRight||keys.KeyD))-Number(!!(keys.ArrowLeft||keys.KeyA)))))
  const n=Math.round(input*255)
  tape+=String.fromCharCode(n)
- const before=r.points
+ const before=r.points,stage=r.stage
  advance(r,n,effect)
+ if(stage!==r.stage)r.previousStage=stage
  if(r.cpu&&!r.cpu.model.over)advance(r.cpu.model,r.cpu.inputs[r.cpu.model.tick])
  if(!r.over&&r.previous&&before<=r.previous&&r.points>r.previous)celebrateRecord(false)
  if(r.points>r.previous){
@@ -595,6 +596,7 @@ function star(x,y,s,color){
  ctx.quadraticCurveTo(x-.1*r,y+.1*r,x-r,y);ctx.quadraticCurveTo(x-.1*r,y-.1*r,x,y-r);ctx.fill()
 }
 function render(t){
+ blendSky(t)
  ctx.clearRect(0,0,W,H)
  const skyTime=quietSky.matches?0:t
  for(let i=0;i<stars.length;i+=quality+1){
@@ -604,7 +606,7 @@ function render(t){
  }
  ctx.globalAlpha=1
  if(state==='battle'||!$('hub').hidden)return
- scenery(ctx,t,W,H,backdrop)
+ scenery(ctx,t,W,H)
  if(state==='menu'){
   const unit=Math.min(H/800,W/435),center=W/2,py=.49*H
   let by=py-unit*(46+32*Math.abs(Math.sin(t*2.35)))

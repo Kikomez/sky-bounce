@@ -58,13 +58,11 @@ function stageSummary(r){
  const number=r.lap*5+5-r.queue.length
  return 'Etapa '+number+' · Caíste en '+stageInfo[r.stage.kind][0]+'<br>A '+gap+' de '+(r.queue.length?stageInfo[r.queue[0]][0]:'otra vuelta')+goals
 }
-function drawStage(z,r,x,y,w,h){
- const stage=r.stage
- if(!stage)return
- const {kind,star}=stage,color=stageInfo[kind][1],age=r.tick-stage.at,still=lessMotion.matches
+function stageBackdrop(z,stage,age,alpha,x,y,w,h){
+ const kind=stage.kind,color=stageInfo[kind][1],still=lessMotion.matches
  z.save()
- z.globalAlpha=.1;z.fillStyle=color;z.fillRect(x,y,w,h)
- z.globalAlpha=Math.min(1,age/40)*.45
+ z.globalAlpha=.1*alpha;z.fillStyle=color;z.fillRect(x,y,w,h)
+ z.globalAlpha=.45*alpha
  if(kind===0)for(let i=0;i<14;i++){
   const u=((i*.37+(still?0:age*stage.wind*(.006+i%3*.002)))%1+1)%1
   z.fillRect(x+u*w,y+h*(.16+i*.044),w*(.05+i%4*.02),2)
@@ -78,7 +76,17 @@ function drawStage(z,r,x,y,w,h){
   const u=(i*.29+(still?0:age*.022))%1
   z.fillRect(x+w*((i*.618)%1),y+h*(.14+.62*u),2,h*.05)
  }
- z.globalAlpha=1
+ z.restore()
+}
+function drawStage(z,r,x,y,w,h){
+ const stage=r.stage
+ if(!stage)return
+ const {kind,star}=stage,color=stageInfo[kind][1],age=r.tick-stage.at,still=lessMotion.matches
+ const f=still?1:Math.min(1,age/40),mix=f*f*(3-2*f)
+ // Only scenery fades. Collectible stars always follow the current stage.
+ if(r.previousStage&&mix<1)stageBackdrop(z,r.previousStage,r.tick-r.previousStage.at,1-mix,x,y,w,h)
+ stageBackdrop(z,stage,age,mix,x,y,w,h)
+ z.save()
  if(star){
   const size=w*.05*(still?1:1+.12*Math.sin(age*.12)),cx=x+w*star.x,cy=y+h*star.y
   z.fillStyle=color;z.strokeStyle='#5a2a00';z.lineWidth=3;z.shadowColor=color;z.shadowBlur=14

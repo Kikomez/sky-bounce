@@ -1,27 +1,38 @@
 'use strict'
 // Keep the current landscape on screen until its replacement has decoded.
 const quietSky=matchMedia('(prefers-reduced-motion: reduce)')
-let skyChange=0,skyFade,skyStart=0,parallax=0
+const skyLayers=document.getElementById('skyLayers')
+let skyChange=0,visibleSky=0,incoming=null,queued=null,parallax=0
 async function landscape(n){
  const change=++skyChange
+ queued=null
+ if(n===(incoming?.id??visibleSky))return
  const file=n?art[n]+(n===9?'.svg':'.webp'):matchMedia('(max-aspect-ratio:3/4)').matches?'portrait.webp':'sky.webp'
  const pic=new Image()
  pic.src=file
  try{await pic.decode()}catch{if(!pic.naturalWidth)return}
  if(change!==skyChange)return
- skyFade?.remove()
- if(n||document.body.style.backgroundImage){
-  if(!quietSky.matches&&document.body.animate){
-   const veil=document.createElement('div')
-   veil.className='skyFade'
-   veil.style.backgroundImage=getComputedStyle(document.body).backgroundImage
-   document.body.prepend(veil)
-   skyFade=veil
-   veil.animate([{opacity:1},{opacity:0}],{duration:1100,easing:'ease-in-out'}).onfinish=()=>veil.remove()
-  }
-  document.body.style.backgroundImage=n?'linear-gradient(#0b063333,#0b063333),url('+file+')':''
+ const layer=document.createElement('div')
+ if(n)layer.style.backgroundImage='linear-gradient(#0b063333,#0b063333),url('+file+')'
+ queued={id:n,layer}
+}
+// Both images inherit the same continuous drift. Keep only the newest pending
+// request while a blend finishes, and drive the particles with the same mix.
+function blendSky(t){
+ if(!incoming&&queued){
+  incoming=queued;queued=null
+  incoming.start=t
+  skyLayers.append(incoming.layer)
  }
- skyStart=performance.now()/1000
+ if(!incoming)return
+ const f=quietSky.matches?1:Math.min(1,Math.max(0,(t-incoming.start)/1.1))
+ incoming.mix=f*f*(3-2*f)
+ incoming.layer.style.opacity=incoming.mix
+ if(f===1){
+  skyLayers.firstElementChild.remove()
+  visibleSky=incoming.id
+  incoming=null
+ }
 }
 function cloudBank(c,x,y,u,tint){
  c.save();c.translate(x,y);c.scale(u,u)
@@ -66,13 +77,18 @@ function lightning(c,t,w,h,hot){
  c.moveTo((x+.012)*w,.12*h);c.lineTo((x+.06)*w,.15*h);c.lineTo((x+.04)*w,.2*h)
  c.stroke();c.restore()
 }
-function scenery(c,t,w,h,n){
+function scenery(c,t,w,h){
  if(quietSky.matches)return
- const u=Math.min(w,h)
  const tilt=state==='play'&&run?run.p-.5:0
  parallax+=(tilt-parallax)*.035
+ const strength=state==='menu' ? .94 : .62
+ const mix=incoming?.mix||0
+ skyEffects(c,t,w,h,visibleSky,strength*(1-mix))
+ if(mix)skyEffects(c,t,w,h,incoming.id,strength*mix)
+}
+function skyEffects(c,t,w,h,n,alpha){
+ const u=Math.min(w,h)
  c.save()
- const alpha=(state==='menu' ? .94 : .62)*Math.min(1,Math.max(0,t-skyStart))
  c.globalAlpha=alpha
  if(n===6||n===8)aurora(c,t,w,h,n===8)
  if(n===0||n===8)shootingStar(c,t,w,h)

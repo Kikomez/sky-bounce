@@ -1,6 +1,6 @@
 @font-face{font-family:Pixel;src:url(pixel.woff2)}
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
-body{margin:0;color:white;background:#100757 url(sky.webp) center/cover no-repeat;overflow:hidden;height:100dvh;font:26px/1 Pixel,monospace;text-align:center;--u:min(1dvh,1.58vw)}
+body{margin:0;color:white;background:#0c0755;overflow:hidden;height:100dvh;font:26px/1 Pixel,monospace;text-align:center;--u:min(1dvh,1.58vw)}
 canvas{display:block;width:100%;image-rendering:auto}
 #scene,#menu{position:absolute;inset:0;height:100%}
 #menu,#hud{pointer-events:none}
@@ -27,7 +27,7 @@ h2{font-weight:400;font-size:1.55em;margin:0 0 .45em;color:#ffe465}
 section{color:#e2dfff}
 section div{display:flex;justify-content:space-between;border-bottom:1px solid #524094;padding:.3em}
 footer{display:grid;justify-items:center;gap:2.6dvh;margin-top:3dvh}
-@media(max-aspect-ratio:3/4){h1{top:18%}body{background-size:cover;background-image:url(portrait.webp)}}
+@media(max-aspect-ratio:3/4){h1{top:18%}}
 @media(max-height:500px){dialog{font-size:4dvh}}
 nav{display:flex;gap:8px;margin-bottom:12px}
 nav button{flex:1;padding:7px;font-size:.92em}
@@ -70,13 +70,13 @@ select,input[type=number]{background:#130b43;color:white;font:inherit;border:2px
 #rows{max-height:31dvh}
 #rows span{white-space:nowrap}
 #share{padding:9px;color:#27114a;background:#6effbc;display:block;text-decoration:none}
-body{background-color:#0c0755}
 section .list{grid-template-columns:1fr}
 section .list button{width:100%;padding:.28em .55em}
-body::before,.skyFade{content:"";position:fixed;inset:-2%;background:inherit;background-size:cover;pointer-events:none;animation:drift 32s ease-in-out infinite alternate}
+#skyLayers{position:fixed;inset:-2%;pointer-events:none;animation:drift 32s ease-in-out infinite alternate}
+#skyLayers>div{position:absolute;inset:0;background:#0c0755 url(sky.webp) center/cover no-repeat}
 @keyframes drift{from{transform:translate(-1%,0)}to{transform:translate(1%,1%)}}
-@media(prefers-reduced-motion:reduce){body::before,.skyFade{animation:none}}
-@media(max-aspect-ratio:3/4){body::before{background-size:cover}}
+@media(prefers-reduced-motion:reduce){#skyLayers{animation:none}}
+@media(max-aspect-ratio:3/4){#skyLayers>div{background-image:url(portrait.webp)}}
 h1{top:12%;width:min(87vw,62dvh)}
 #actions{top:59%;gap:1.55dvh}
 #actions #battle{width:min(42dvh,82vw);background:#6127bd;border-color:#c995ff;box-shadow:0 4px #180941,inset 0 -4px #411586;font-size:min(3.55dvh,6.8vw)}
@@ -252,7 +252,7 @@ header button{height:var(--control);font-size:min(6vw,4dvh,29px)}
  #menu:not([hidden]),#hub:not([hidden]),dialog[open],#hud:not([hidden]){animation:screenIn .18s ease-out}
  .champion .award:after{content:'';position:absolute;inset:5% auto;height:90%;aspect-ratio:1;border:3px solid #fff293;border-radius:50%;animation:pulseWin .9s ease-out 2 forwards;pointer-events:none}
  .recordBanner{animation:recordFlight 1.35s ease-out both}
- @keyframes screenIn{from{opacity:.35;translate:0 5px}}
+ @keyframes screenIn{from{opacity:.35}}
  @keyframes pulseWin{to{opacity:0;transform:scale(2.15)}}
  @keyframes recordFlight{0%{opacity:0;translate:0 8px}18%,68%{opacity:1}100%{opacity:0;translate:0 -16px}}
 }

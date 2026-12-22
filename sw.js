@@ -1,4 +1,4 @@
-const release='5.2.0'
+const release='5.2.1'
 const cacheName='sky-bounce-'+release
 const files=['index.html','sky.webp','portrait.webp','pixel.woff2','scenery.js','frenzy.js','game.js','duel.js','stages.js','chaos.js','physics.js','music.js','battle.js','friends.js','ocean.webp','jungle.webp','lava.webp','neon.webp','style.css','club.css','boutique.css','evolution.js','boutique.js','wardrobe.js','dawn.svg','club.js','cloud.js','heroes.webp','temple.webp','frost.webp','shrine.webp','astral.webp','icon.png','small.png','app.webmanifest']
 self.oninstall=e=>e.waitUntil((async()=>{

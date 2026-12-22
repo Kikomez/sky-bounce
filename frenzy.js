@@ -59,11 +59,21 @@ function duoRing(c,r,b){
  if(next){
   c.fillStyle='white';c.beginPath();c.moveTo(-6,radius+4);c.lineTo(6,radius+4);c.lineTo(0,radius+10);c.fill()
  }
- const symbol=gold?'×3':turbo?'⚡':w?.remaining?.includes(b.number)?'★':giant?'◆':''
- if(symbol){
-  c.font='bold '+Math.max(14,A*.036)+'px Pixel,monospace';c.textAlign='center'
-  c.fillStyle='#160739';c.fillRect(-13,-radius-19,26,17)
-  c.fillStyle=color;c.fillText(symbol,0,-radius-5)
+ // Outline the mark itself so the sky stays visible around it.
+ c.translate(0,-radius-12)
+ c.lineJoin='round';c.strokeStyle='#251448';c.lineWidth=3
+ if(turbo){
+  c.beginPath()
+  c.moveTo(-1,-9);c.lineTo(6,-9);c.lineTo(1,-2);c.lineTo(6,-2)
+  c.lineTo(-4,10);c.lineTo(-1,2);c.lineTo(-6,2);c.closePath()
+  c.stroke();c.fillStyle='#ffea50';c.fill()
+ }else{
+  const symbol=gold?'×3':w?.remaining?.includes(b.number)?'★':giant?'◆':''
+  if(symbol){
+   c.font='bold '+Math.min(20,Math.max(14,A*.036))+'px Pixel,monospace'
+   c.textAlign='center';c.textBaseline='middle'
+   c.strokeText(symbol,0,0);c.fillStyle=color;c.fillText(symbol,0,0)
+  }
  }
  c.restore()
  return size
