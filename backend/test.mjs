@@ -51,6 +51,10 @@ assert.equal((await call(3,two.mark)).status,200)
 assert.equal((await call(3,three.mark)).status,200)
 assert.equal((await call(3,{...three.mark,rules:43,runId:crypto.randomUUID()})).status,400)
 for(const rules of [undefined,42,45])assert.equal((await call(3,{...two.mark,rules,runId:crypto.randomUUID()})).status,400)
+const five=finish(47,520)
+assert.equal(five.most,5);assert.ok(five.mark.points>800)
+assert.equal((await call(3,five.mark)).status,200)
+assert.equal((await call(3,{...five.mark,points:five.mark.points+1,runId:crypto.randomUUID()})).status,400)
 console.log('Reglas de Multibola OK')
 // Older clients keep their rules, and staged games only validate as such.
 for(const mode of [0,4,5]){

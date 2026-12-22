@@ -230,3 +230,34 @@ header button{height:var(--control);font-size:min(6vw,4dvh,29px)}
  #hud{padding:0 22vw;gap:2px 10px}
  #hint,#bonus{font-size:clamp(14px,3.8dvh,22px)}
 }
+
+/* Keep the rematch reachable even with a long list of prizes. */
+#panel.summary{display:flex;flex-direction:column;overflow:hidden;padding:min(2dvh,4vw)}
+#panel.summary:not([open]){display:none}
+.summary section{min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 4px;scrollbar-width:thin}
+.summary section *{touch-action:pan-y}
+.summary footer{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;width:100%}
+.summary footer button{width:100%;height:clamp(34px,5.5dvh,52px);font-size:min(5vw,2.7dvh,22px)}
+.summary footer .primary{grid-column:1/-1;width:100%;height:clamp(40px,7dvh,62px)}
+.summary footer button:nth-child(2):last-child{grid-column:1/-1}
+.summary .award{flex:none;height:min(10dvh,22vw)}
+.summary .award svg{height:min(9dvh,20vw)}
+.roundStats{display:grid;grid-template-columns:repeat(4,1fr);margin:7px 0;padding:8px 0;background:#0a083a99;border-radius:10px;border:1px solid #8470ca;font-size:min(4vw,2.4dvh,18px)}
+.roundStats span+span{border-left:1px solid #7660bf}
+.roundStats strong{display:block;color:#81fff1;font-weight:400;font-size:1.55em}
+.catchup{display:block;color:#ffde72;margin-bottom:.3em}
+#hud:has(.recordBanner) #bonus{display:none}
+.recordBanner{white-space:nowrap;color:#fff4b6;font-size:min(4.7vw,2.7dvh);text-shadow:0 2px #8f3518;background:linear-gradient(90deg,transparent,#a7388d 18% 82%,transparent);padding:.12em .85em}
+@media(prefers-reduced-motion:no-preference){
+ #menu:not([hidden]),#hub:not([hidden]),dialog[open],#hud:not([hidden]){animation:screenIn .18s ease-out}
+ .champion .award:after{content:'';position:absolute;inset:5% auto;height:90%;aspect-ratio:1;border:3px solid #fff293;border-radius:50%;animation:pulseWin .9s ease-out 2 forwards;pointer-events:none}
+ .recordBanner{animation:recordFlight 1.35s ease-out both}
+ @keyframes screenIn{from{opacity:.35;translate:0 5px}}
+ @keyframes pulseWin{to{opacity:0;transform:scale(2.15)}}
+ @keyframes recordFlight{0%{opacity:0;translate:0 8px}18%,68%{opacity:1}100%{opacity:0;translate:0 -16px}}
+}
+@media(max-height:500px){
+ .summary .award{display:none}
+ #panel.summary h2{font-size:6dvh;margin:0}
+ .summary footer{gap:4px}
+}

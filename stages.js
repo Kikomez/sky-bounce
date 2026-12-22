@@ -8,6 +8,7 @@ const stageNote=r=>stageName(r.stage)+' · '+(r.stage.end-r.hits)+(r.stage.end-r
 const goalNames=['Perfectos','Rebotes','Objetos','Seguidos','Fuego','Etapas','Estrellas']
 const goalsDone=r=>r.goals.filter(g=>g.done).length
 function showGoals(r){
+ if(r.duo&&r.rules>=47)return frenzyGoals(r)
  const box=$('goals'),dare=r.dare
  const parts=!r.goals?[]:dare?['Doble o nada · '+dare.have+' de '+dare.need+' perfectos · '+(dare.left===1?'queda 1':'quedan '+dare.left)]:
   r.goals.map(g=>g.done?'✓ '+goalNames[g.kind]:goalNames[g.kind]+' '+g.have+'/'+g.need)

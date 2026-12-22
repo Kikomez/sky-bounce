@@ -112,7 +112,7 @@ async function refreshLeague(){
  try{
   const {wins,weekly,week,rules}=await window.getStats()
   if(!Number.isInteger(wins))throw Error()
-  put('skyRules',Math.min(46,rules||43))
+  put('skyRules',Math.min(47,rules||43))
   leagueError=false
   if(wins!==profile.wins||week!==profile.week||weekly!==profile.weekly){
    Object.assign(profile,{wins,week,weekly});save()

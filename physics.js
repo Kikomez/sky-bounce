@@ -75,36 +75,142 @@ const thirdBallAt=30
 function duoBall(number,x,phase,duration,velocity){
  return {number,x,y:.79-2.12*phase*(1-phase),phase,duration,vx:velocity,vy:phase-.5}
 }
+// Rules 47. A new flight always lands after the last scheduled ball.
+// Adding, splitting or rescuing a ball never changes another ball's deadline.
+const duoLeft=b=>Math.round((1-b.phase)*b.duration)
+function nextDuo(s){return s.balls.reduce((a,b)=>duoLeft(a)<duoLeft(b)?a:b)}
+function duoGap(s){
+ const late=Math.min(1,Math.max(0,(s.hits-80)/400))
+ return Math.round(68-23*Math.min(1,s.hits/80)-8*late)
+}
+function appendDuo(s,number,x=.5){
+ const wait=Math.max(0,...s.balls.map(duoLeft))+duoGap(s)
+ const b=duoBall(number,x,.5,2*wait,x>.5?-.14:.14)
+ s.balls.push(b)
+ return b
+}
+function duoPromotion(s){
+ if(s.hits<20)return 2
+ if(s.hits<75||s.perfects<18&&s.hits<115)return 3
+ if(s.hits<150||s.perfects<45&&s.hits<220)return 4
+ return 5
+}
+function endWave(s){
+ const w=s.duoEvent
+ if(w?.kind==='fusion'&&w.merged!=null){
+  const host=s.balls.find(b=>b.number===w.id)
+  appendDuo(s,w.merged,host?.x)
+ }
+ if(w?.kind==='rush')s.balls=s.balls.filter(b=>b.number!==3)
+ s.duoEvent=null
+}
+function beginWave(s,kind,random,event){
+ const id=nextDuo(s).number
+ const w=s.duoEvent={kind,id,start:s.tick,end:s.tick+(kind==='double'?600:480)}
+ if(kind==='rush')appendDuo(s,3)
+ if(kind==='gold')w.end=s.tick+420
+ if(kind==='target'){w.x=.23+.54*random();w.y=.38}
+ if(kind==='rainbow')w.remaining=s.balls.map(b=>b.number)
+ if(kind==='turbo'){
+  // Warn for at least one full second before changing a horizontal velocity.
+  w.id=s.balls.find(b=>duoLeft(b)>=65)?.number??id
+ }
+ s.nextWave=w.end+Math.max(150,300-Math.floor(s.hits/2))
+ event('wave',w,0)
+}
+function frenzyTick(s,random,event){
+ if(s.recover)return
+ if(s.duoEvent&&s.tick>=s.duoEvent.end)endWave(s)
+ if(s.duoEvent||s.hits<60||s.tick<s.nextWave)return
+ if(!s.deck.length)s.deck=['fusion','turbo','target','rainbow','double','gold']
+ let i=Math.floor(random()*s.deck.length)
+ if(s.deck[i]===s.lastWave&&s.deck.length>1)i=(i+1)%s.deck.length
+ s.lastWave=s.deck.splice(i,1)[0]
+ beginWave(s,s.lastWave,random,event)
+}
+function frenzyHit(s,b,perfect,random,event){
+ const w=s.duoEvent
+ let gain=perfect?2:1
+ if(w?.kind==='gold'&&w.id===b.number)gain*=3
+ if(w?.kind==='double')gain*=2
+ if(w?.kind==='rainbow'){
+  w.remaining=w.remaining.filter(id=>id!==b.number)
+  if(!w.remaining.length){gain+=8;w.end=s.tick+1;event('spectrum',b,8)}
+ }
+ if(w?.kind==='fusion'&&w.id===b.number&&w.merged==null){
+  const other=s.balls.filter(v=>v!==b).reduce((a,v)=>duoLeft(a)>duoLeft(v)?a:v)
+  w.merged=other.number
+  s.balls.splice(s.balls.indexOf(other),1)
+ }
+ s.points+=gain;event(perfect?'perfect':'hit',b,gain)
+ if(s.hits===10)beginWave(s,'gold',random,event)
+ if(s.hits===30)beginWave(s,'rainbow',random,event)
+ if(s.hits===45)beginWave(s,'rush',random,event)
+ const n=duoPromotion(s)
+ if(n>s.capacity){
+  endWave(s)
+  s.capacity=n
+  appendDuo(s,n-1)
+  s.nextWave=s.tick+240
+  event('promote',b,n)
+ }
+}
 function advanceDuo(s,input,event){
  const random=()=>((s.rng=(Math.imul(1664525,s.rng)+1013904223)>>>0)/4294967296)
  s.tick++
+ const frenzy=s.rules>=47
+ if(frenzy){
+  if(!s.capacity){s.capacity=2;s.deck=[];s.nextWave=0}
+  frenzyTick(s,random,event)
+ }
  const level=Math.min(1,s.hits/64)
  s.width=.39-.095*level
+ if(frenzy){
+  const late=Math.min(1,Math.max(0,(s.hits-80)/520))
+  s.width-=late*.075
+ }
  s.p=Math.max(s.width/2,Math.min(1-s.width/2,input/255))
  for(const b of [...s.balls]){
+  if(frenzy&&!s.balls.includes(b))continue
+  const w=s.duoEvent
+  if(w?.kind==='turbo'&&w.id===b.number&&s.tick-w.start===60)b.vx*=1.8
   b.phase=Math.min(1,b.phase+1/b.duration)
   b.x+=b.vx/60
   if(b.x<.035||b.x>.965){b.x=Math.min(.965,Math.max(.035,b.x));b.vx=-b.vx}
-  b.y=.79-2.12*b.phase*(1-b.phase);b.vy=b.phase-.5
+  b.y=.79-(b.arc||2.12)*b.phase*(1-b.phase);b.vy=b.phase-.5
+  if(w?.kind==='target'&&!w.won&&(b.x-w.x)**2+((b.y-w.y)*1.6)**2<.0064){
+   w.won=true;s.points+=10;event('bullseye',b,10)
+  }
   if(b.phase<.99999)continue
   if(Math.abs(b.x-s.p)>s.width/2+.016){
    s.combo=0
    if(s.rescueUsed){s.over=true;return}
    s.rescueUsed=true;s.recover=2;s.lost=b.number
    s.balls.splice(s.balls.indexOf(b),1)
+   if(frenzy&&w&&w.kind!=='rush')endWave(s)
    event('lost',b,0)
    continue
   }
   const offset=(b.x-s.p)/s.width,perfect=Math.abs(offset)<.16
   const others=s.balls.filter(v=>v!==b)
-  const half=Math.round(68-26*level)
+  const half=frenzy?duoGap(s):Math.round(68-26*level)
   b.phase=0;b.vy=-.5
   const wait=Math.max(0,...others.map(v=>Math.round((1-v.phase)*v.duration)))
   b.duration=others.length?wait+half:2*half
   b.vx=(Math.abs(offset)>.14?Math.sign(offset):random()<.5?-1:1)*(.13+.12*level+.055*random())
+  if(frenzy){
+   if(s.hits>=60){
+    const variety=Math.min(1,(s.hits-60)/200)
+    b.arc=2.12-random()*.58*variety
+    b.duration+=Math.floor(random()*9*variety)
+    b.vx*=1+variety*.36
+   }
+   if(w?.kind==='turbo'&&w.id===b.number&&s.tick-w.start>=60)b.vx*=1.8
+  }
   if(s.recover){
    if(--s.recover===0){
-    s.balls.push(duoBall(s.lost,.5,.5,others.length?2*(b.duration+half):2*half,b.x>.5?.09:-.09))
+    if(frenzy)appendDuo(s,s.lost)
+    else s.balls.push(duoBall(s.lost,.5,.5,others.length?2*(b.duration+half):2*half,b.x>.5?.09:-.09))
     event('restored',b,0)
    }else event('recover',b,0)
    continue
@@ -112,6 +218,7 @@ function advanceDuo(s,input,event){
   s.hits++;s.combo=perfect?s.combo+1:0
   if(perfect)s.perfects++
   s.maxCombo=Math.max(s.maxCombo,s.combo)
+  if(frenzy){frenzyHit(s,b,perfect,random,event);continue}
   const gain=perfect?2:1
   s.points+=gain;event(perfect?'perfect':'hit',b,gain)
   if(s.rules>=44&&!s.third&&s.hits>=thirdBallAt&&s.balls.length===2){
@@ -220,7 +327,7 @@ function giftTick(s,dt,event){
  if((!s.queue.length||s.queue[0]===4)&&left<14)return
  s.gift={x:s.p<.5?.75:.25,y:.2,reward:s.offer};s.offer=0
 }
-function createRun(mode,seed,rules=46){
+function createRun(mode,seed,rules=47){
  const duo=mode===3
  return {mode,seed,rules,stages:rules>=45&&(mode===0||mode===4||mode===5),stage:null,queue:[],lap:-1,flex:1,goals:null,tier:0,offer:0,gift:null,dare:null,chaos:mode===6,cycle:0,nextHazard:0,charge:0,readyAt:0,shots:[],rng:seed,tick:0,points:0,hits:0,perfects:0,combo:0,maxCombo:0,
   shield:false,fire:0,slow:0,magnet:0,wide:0,p:.5,width:duo?.39:.23,duo,balls:duo?[duoBall(0,.35,.5,136,.1),duoBall(1,.65,0,136,-.1)]:[freshBall()],over:false,power:null}

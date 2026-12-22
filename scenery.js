@@ -94,7 +94,7 @@ function scenery(c,t,w,h,n){
   }
  }
  const tint=['','#adffff','#caff69','#ff9943','#f27aff','#ffe595','#e4ffff','#ffaabd','#ffbeff','#fff3bf'][n]
- if(n)for(let i=0;i<24;i++){
+ if(n)for(let i=0;i<24;i+=quality+1){
   const [a,b,k]=stars[i],fall=n===4||n===6||n===7,depth=.4+k*.12
   const x=a*w+Math.sin(t*.64+i)*u*.046-parallax*u*.1*depth
   const y=((b+t*depth*(n===4 ? .31 : .054))%1)*(h+18)-9
