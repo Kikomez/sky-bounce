@@ -39,7 +39,11 @@ for(const [key,name] of [['shop','Tienda'],['bag','Colección'],['home','Jugar']
  const b=document.createElement('button')
  b.id=key==='shop'?key:'go-'+key;b.dataset.page=key
  b.innerHTML=svg(key)+name
- b.onclick=()=>{club(key);if(key==='league')refreshLeague()}
+ b.onclick=()=>{
+  if(key==='home'&&state==='menu'&&hub.hidden)return $('play').click()
+  club(key)
+  if(key==='league')refreshLeague()
+ }
  $('dock').append(b)
 }
 $('gift').onclick=()=>{club('chests');refreshLeague()}

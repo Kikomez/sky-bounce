@@ -45,7 +45,7 @@ function cpuReplay(level,seed){
  return {name:['Brisa','Nova','Titán'][level],inputs,model:createRun(4,seed,serverRules()),score:bot.points}
 }
 function drawCPU(cpu){
- const m=cpu.model,w=Math.min(A*.22,H*.135),h=w*.87,x=L+A-w-8,y=H*.126
+ const m=cpu.model,w=Math.min(A*.22,H*.135),h=w*.87,x=L+A-w-8,y=H*.21
  ctx.save();ctx.translate(x,y)
  ctx.fillStyle='#14093be8';ctx.fillRect(0,0,w,h)
  ctx.strokeStyle='#bd91ff';ctx.lineWidth=2;ctx.strokeRect(0,0,w,h)

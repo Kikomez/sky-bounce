@@ -314,7 +314,7 @@ function draw(c){
    }
    movingHero(z,r,b,x+b.x*w,y+b.y*h,Math.max(8,Math.round(ballSize)),s.heroes?.[i]??0,i===s.me?profile.evolution[profile.skin]:0)
   }
-  if(!mini)label([r.fire?'🔥 ×3':'',...Object.keys(items).filter(k=>r[k]).map(k=>items[k])].join(' '),x+w/2,y+h*.96,20,tint)
+  if(!mini)label([r.fire?'🔥 ×3':'',...Object.keys(items).filter(k=>r[k]).map(k=>items[k])].join(' '),x+w/2,y+h*(c.watch?.96:.131),18,tint)
   const cheer=s.cheers[i]
   if(cheer&&now-cheer[1]<2300)label(emotes[cheer[0]],x+w*.74,y+h*.51,mini?28:48)
  }

@@ -103,7 +103,7 @@ function world(n){
  if(backdrop===n)return
  backdrop=n
  if(state==="play")soundtrack.track(playSong())
- document.body.style.backgroundImage=n?'linear-gradient(#0b063333,#0b063333),url('+art[n]+(n===9?'.svg':'.webp')+')':''
+ landscape(n)
 }
 const random=Math.random,stars=Array.from({length:55},()=>[random(),random(),random()*6])
 function resize(){
@@ -114,7 +114,7 @@ function resize(){
 resize();window.onresize=resize
 let scores=[]
 function refresh(){
- scores=get(scoreKey(),[]);world(profile.world);$('choose').textContent='MODO · '+modes[selected].toUpperCase()+'  ▾';$('progress').textContent='NV '+level()+'   ·   '+profile.coins+' 🪙   ·   MISIONES'
+ scores=get(scoreKey(),[]);world(profile.world);$('choose').textContent='MODO · '+modes[selected].toUpperCase()+'  ▾';$('wallet').textContent='NV '+level()+' · '+profile.coins+' 🪙'
  $('high').textContent=scores[0]?.points||0
 }
 refresh()
@@ -126,6 +126,7 @@ function mode(s){
   $('best').classList.remove('surpassed')
   $('hud').querySelectorAll('.confetti').forEach(bit=>bit.remove())
  }
+ $('progress').hidden=s!=='menu';$('score').hidden=s==='menu'
  $('dock').hidden=s!=='menu'
  if(s!=='menu')$('hub').hidden=true
  soundtrack.track(s==='menu'||s==='battle'?0:s==='play'?playSong():-1)
@@ -546,7 +547,7 @@ function tick(){
  const flags=Object.entries(items).filter(([k])=>r[k]).map(([k,v])=>v+(k==='shield'?'':' '+Math.ceil(r[k]/60)))
  if(r.fire)flags.unshift('🔥 ×3 · '+Math.ceil(r.fire/60)+' s')
  const note=r.cpu?'CPU '+r.cpu.name+' · '+(r.points>target?'¡Superada!':'Ganas con '+(target+1)+' pts'):r.duo?(r.recover?'Rescate · Faltan '+r.recover+' rebotes':(r.balls.length===3?'Mantén las tres':'Mantén las dos')+(r.rescueUsed?' · Sin rescate':' · 1 rescate'))+(r.dueling?' · Meta '+(target+1):''):selected===1?Math.ceil((3600-r.tick)/60)+' s'+(r.dueling?' · Meta '+(target+1):''):r.stage?stageNote(r)+(r.dueling?r.points>target?' · ¡Superado!':' · Meta '+(target+1):''):r.dueling?(r.points>target?'¡Superado!':'Meta '+(target+1)):r.tick<90?'← Mueve la base →':modes[selected]
- $('hint').textContent=note+'\n'+flags.join(' · ')
+ $('hint').textContent=[note,...flags].join(' · ')
  if(r.over)end()
 }
 function star(x,y,s,color){
@@ -558,18 +559,14 @@ function star(x,y,s,color){
 }
 function render(t){
  ctx.clearRect(0,0,W,H)
+ const skyTime=quietSky.matches?0:t
  for(let [a,b,c] of stars){
-  ctx.globalAlpha=.5+.46*Math.sin(t*2+c)
-  star((a*W+t*4*c)%W,(b*H+t*2*c)%H,c>5?1.6:.6,'#fff')
+  ctx.globalAlpha=.5+.46*Math.sin(skyTime*2+c)
+  star((a*W+skyTime*4*c)%W,(b*H+skyTime*2*c)%H,c>5?1.6:.6,'#fff')
  }
  ctx.globalAlpha=1
  if(state==='battle'||!$('hub').hidden)return
- if(backdrop>=5){
-  for(let i=0;i<24;i++){
-   const x=(stars[i][0]*W+Math.sin(t+i)*20+W)%W,y=(stars[i][1]*H+t*(7+i%7))%H
-   star(x,y,1+i%2,['#ffdf84','#dffaff','#ff9fd5','#aa87ff','#ffe4ba'][backdrop-5])
-  }
- }
+ scenery(ctx,t,W,H,backdrop)
  if(state==='menu'){
   const unit=Math.min(H/800,W/435),center=W/2,py=.49*H
   let by=py-unit*(46+32*Math.abs(Math.sin(t*2.35)))
@@ -586,6 +583,7 @@ function render(t){
   ctx.fillStyle=r.fire?'#ff3a131c':'#08033638';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#ffffff38'
   if(L>1)for(let i=.17;i<.85;i+=.026)for(let xx of [L,W-L])ctx.fillRect(xx,H*i,2,7)
+  if(r.cpu)drawCPU(r.cpu)
   drawStage(ctx,r,L,0,A,H)
   if(r.shield)barrier(ctx,L,H*.85,A,profile.guard,t)
   if(r.spark)burstArt(ctx,profile.burst,L+A*r.spark.x,.79*H,A*.2,(r.tick-r.spark.tick)/27)
@@ -597,7 +595,6 @@ function render(t){
    ctx.fillStyle='#89ffff';ctx.fillRect(x-w/2,y-12,w,24);ctx.fillStyle='#110539';ctx.fillText(label,x,y+5)
   }
   drawGift(ctx,r,L,0,A,H)
-  if(r.cpu)drawCPU(r.cpu)
   drawChaos(ctx,r,L,0,A,H)
   pad(L+r.p*A,.79*H+.023*A,r.width*A)
   drawContact(ctx,r,L,.79*H+.023*A,A,A*.046)

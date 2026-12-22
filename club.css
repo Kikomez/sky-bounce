@@ -14,14 +14,8 @@ h1{top:11.8%;width:min(81vw,56dvh)}
 @keyframes hop{0%,25%,100%{transform:none}9%{transform:translateY(-7px) rotate(-8deg)}17%{transform:rotate(7deg)}}
 #identity{top:calc(max(3.6dvh,env(safe-area-inset-top)) + clamp(38px,6.6dvh,54px) + 10px);bottom:auto;left:3.2vw;transform:none}
 @media(max-width:850px) and (orientation:portrait){
- header{top:max(1.6dvh,env(safe-area-inset-top))}
  #identity{display:none}
- #progress{width:auto;top:max(1.6dvh,env(safe-area-inset-top));bottom:auto;height:clamp(38px,6.6dvh,54px);left:48%;font-size:min(4vw,2.6dvh);padding:0 .4em}
- #best{font-size:4vw;padding:0 .35em}
- header{gap:5px}
- header button{height:min(11vw,6.6dvh)}
- #progress{height:min(11vw,6.6dvh)}
- h1{top:12.5%}
+ h1{top:max(12.5%,calc(var(--top) + var(--control) + 8px))}
 }
 @media(max-width:680px) and (orientation:landscape){#identity{display:none}}
 #hub{position:absolute;inset:0 0 calc(var(--dock) + var(--safe)) 0;background:#090431db;overflow-y:auto;overscroll-behavior:contain;padding:0 max(4vw,calc((100vw - 760px)/2)) 32px;font-size:clamp(20px,3.1dvh,28px)}
