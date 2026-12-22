@@ -7,7 +7,7 @@ const letters={
  N:[99,115,123,127,111,103,99],C:[62,99,96,96,96,99,62],E:[127,96,96,126,96,96,127]
 }
 function logo(){
- const c=$('logo').getContext('2d')
+ const c=detailCanvas($('logo'),520,210,2)
  function line(word,y,size,colors){
   for(const [pad,dy,shade] of [[8,9,'#100630'],[7,0,'#100630'],[2,9,colors[0]],[0,5,colors[1]],[0,0,null]]){
    for(let i=0;i<word.length;i++)letters[word[i]].forEach((bits,row)=>{
@@ -32,10 +32,30 @@ function logo(){
  }
 }
 logo()
-const ball=[
- '.....kkkkkk.....','...kkllllllkk...','..kllwwwwggggk..','.klwwgggggggook.','.klwggggggggook.',
- 'klwggggggggggook','klgggkkgggkkgook','klgggkkgggkkgook','kggggkkgggkkgook','kggrrgggggggrrok',
- 'kggggggkkggggobk','.kgggggggggoobk.','.koggggggooobbk.','..kboooooobbsk..','...kkbbssbbkk...','.....kkkkkk.....']
+function orb(c,x,y,d,face,id){
+ const p={...palette,...skins[id]}
+ c.save();c.translate(x,y);c.scale(d/100,d/100)
+ function oval(color,x,y,a,b,angle=0){
+  c.beginPath();c.ellipse(x,y,a,b,angle,0,Math.PI*2);c.fillStyle=color;c.fill()
+ }
+ const glass=c.createRadialGradient(-12,-19,4,0,2,49)
+ for(const [stop,color] of [[0,p.l],[.42,p.g],[.76,p.o],[1,p.b]])glass.addColorStop(stop,color)
+ oval(p.k,0,0,50,50);oval(glass,0,0,46,46)
+ c.lineCap='round';c.lineWidth=2.5;c.strokeStyle='#ffffff88'
+ c.beginPath();c.arc(0,0,43,3.35,5.75);c.stroke()
+ oval('#fff',-21,-28,11,5,-.58);oval('#fff',-6,-35,3.2,2.4)
+ for(const side of [-1,1]){
+  oval('#ff617ba8',side*27,12,8,4)
+  oval(p.k,side*16,-1,5.8,10)
+  oval('white',side*16-1,-5,2.1,2.6)
+ }
+ if(face){oval(p.k,0,15,10,8);oval('#ff6684',0,18,6,3)}
+ else{
+  c.strokeStyle=p.k;c.lineWidth=4
+  c.beginPath();c.moveTo(-7,12);c.quadraticCurveTo(0,20,7,12);c.stroke()
+ }
+ c.restore()
+}
 const palette={k:'#210b43',w:'#fff',l:'#fff79e',g:'#ffcf25',o:'#ff931c',b:'#f15124',s:'#ff9980',r:'#ff7960'}
 function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]||0){
  if(stage){
@@ -44,30 +64,21 @@ function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]
  }
  if(id>=4&&heroAtlas.naturalWidth){
   const [a,b,w,h]=bounds[id-4],size=d*1.08/Math.max(w,h)
-  c.save();c.imageSmoothingEnabled=false;c.translate(x,y)
+  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.translate(x,y)
   if(face)c.rotate(.10)
   c.drawImage(heroAtlas,a*2,b*2,w*2,h*2,-w*size/2,-h*size/2,w*size,h*size)
   c.restore();return
  }
- c.save();c.translate(Math.round(x-d/2),Math.round(y-d/2))
- ball.forEach((row,i)=>[...(face&&i===10?"kgggggkkkkgggobk":face&&i===11?".kgggggkkggoobk.":row)].forEach((p,j)=>{
-  if(p!=='.'){c.fillStyle=skins[id%4][p]||palette[p];c.fillRect(Math.floor(j*d/16),Math.floor(i*d/16),Math.ceil(d/16),Math.ceil(d/16))}
- }))
- c.restore()
+ orb(c,x,y,d,face,id%4)
 }
-function pad(x,y,w){
- if(profile.pad>=4)return platform(ctx,x,y,w,profile.pad,artTime())
- const u=w/44
- ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(u,u)
- function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
- rect(-20,-1,40,9,'#130737');rect(-22,1,44,5,'#130737')
- rect(-21,1,42,4,'#2885df');rect(-19,0,38,3,'#75ffff')
- rect(-18,0,36,1,'#fff');rect(-19,2,38,2,colors[profile.pad])
- rect(-19,5,38,2,'#4334ac');rect(-14,4,28,2,'#152267')
- for(const i of [-18,15])rect(i,3,3,3,'#70ffff')
- for(let i=-9;i<=9;i+=3)rect(i,4,2,1,'#45eaff')
- rect(-5,0,10,2,'#fffed4')
- ctx.restore()
+function pad(x,y,w){platform(ctx,x,y,w,profile.pad,artTime())}
+// Allow 3x phone screens, bounding the cost of fullscreen drawing on large displays.
+function fieldRatio(w,h){return Math.min(devicePixelRatio,3,Math.sqrt(4500000/(w*h)))}
+function detailCanvas(el,w,h,scale){
+ const c=el.getContext('2d')
+ if(el.width!==w*scale||el.height!==h*scale){el.width=w*scale;el.height=h*scale}
+ c.setTransform(scale,0,0,scale,0,0)
+ return c
 }
 let W,H,A,L,state='menu',keys={},particles=[],run,input=.5,tape='',acc=0,msg='',until=0
 const skins=[{},{g:'#4ceaff',o:'#189de4',l:'#a6ffff',b:'#3850c4'},{g:'#fd83dc',o:'#d449aa',l:'#ffc5ed',b:'#a4299a'},{g:'#99f64b',l:'#ebffa0',o:'#4fb936',b:'#12685b'}]
@@ -100,7 +111,7 @@ function world(n){
 const random=Math.random,stars=Array.from({length:55},()=>[random(),random(),random()*6])
 function resize(){
  W=innerWidth;H=innerHeight;A=Math.min(W,H*1.12);L=(W-A)/2
- const d=Math.min(devicePixelRatio,2)
+ const d=fieldRatio(W,H)
  scene.width=W*d;scene.height=H*d;ctx.setTransform(d,0,0,d,0,0)
 }
 resize();window.onresize=resize
@@ -535,7 +546,10 @@ function tick(){
 }
 function star(x,y,s,color){
  ctx.fillStyle=color
- for(let i=-2;i<=2;i++){let b=[3,1,.5][Math.abs(i)];ctx.fillRect(Math.round(x-b*s),Math.round(y+i*s),Math.ceil(2*b*s),Math.ceil(s))}
+ const r=3*s
+ ctx.beginPath();ctx.moveTo(x,y-r)
+ ctx.quadraticCurveTo(x+.1*r,y-.1*r,x+r,y);ctx.quadraticCurveTo(x+.1*r,y+.1*r,x,y+r)
+ ctx.quadraticCurveTo(x-.1*r,y+.1*r,x-r,y);ctx.quadraticCurveTo(x-.1*r,y-.1*r,x,y-r);ctx.fill()
 }
 function render(t){
  ctx.clearRect(0,0,W,H)
@@ -558,7 +572,7 @@ function render(t){
    let f=(i/10+t*.8)%1,side=i%2?1:-1
    star(center+side*(52+23*Math.sin(i*8))*unit,py-unit*(12+130*f),unit*(1+Math.sin(f*3)*2),i%3?'#fff5b8':'#6efbff')
   }
-  ctx.shadowColor='#00edff';ctx.shadowBlur=18
+  ctx.shadowColor=ink[profile.pad]
   pad(center,py,unit*176);ctx.shadowBlur=0
   transformArt(ctx,center,by,unit*72,outfit(profile),t)
   sprite(ctx,center,by,Math.round(unit*72),Math.sin(t*2.35)>.75)

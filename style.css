@@ -1,7 +1,7 @@
 @font-face{font-family:Pixel;src:url(pixel.woff2)}
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:white;background:#100757 url(sky.webp) center/cover no-repeat;overflow:hidden;height:100dvh;font:26px/1 Pixel,monospace;text-align:center;--u:min(1dvh,1.58vw)}
-canvas{display:block;width:100%;image-rendering:pixelated}
+canvas{display:block;width:100%;image-rendering:auto}
 #scene,#menu,#hud{position:absolute;inset:0;height:100%}
 #menu,#hud{pointer-events:none}
 header{position:absolute;inset:max(3.6dvh,env(safe-area-inset-top)) 3.2vw auto;display:flex;gap:12px;align-items:center}

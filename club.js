@@ -57,7 +57,7 @@ function avatar(i,cls=''){
 }
 function paintHeroes(root){
  for(const el of root.querySelectorAll('canvas[data-hero]')){
-  const c=el.getContext('2d')
+  const c=detailCanvas(el,142,142,Math.min(3,Math.ceil(devicePixelRatio)))
   c.clearRect(0,0,142,142);sprite(c,71,71,104,false,+el.dataset.hero)
  }
 }

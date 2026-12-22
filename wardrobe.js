@@ -91,40 +91,91 @@ function decorateRow(li,row){
 function stamp(c,mark,x,y,size,color){
  c.fillStyle=color;c.font=size+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(mark,x,y)
 }
+// Coordinates are in game units. Stretch the rail, keeping its end caps and
+// details proportional to its thickness, even with the giant power-up.
 function platform(c,x,y,width,id,t){
- c.save();c.translate(x,y);c.scale(width/100,width/100)
- const glow=ink[id],dark='#130b38'
- const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
- const tooth=[4,3,2,4,7,6,3,8,4,6,8,3,5,7,2,6,5,6,4,4][id]
- rect(-50,0,100,12,dark);rect(-46,12,92,4,dark)
- c.shadowColor=glow;c.shadowBlur=6
- rect(-48,1,96,7,glow);c.shadowBlur=0
- rect(-46,1,92,2,'white');rect(-40,6,80,7,'#2a1c56')
- for(let j=0;j<15;j++){
-  const u=j*5-37,phase=t*5+j*.87
-  const col=id===8?'hsl('+((j*24+t*100)%360)+' 100% 68%)':glow
-  if(id===13||id===4||id===9)rect(u,7,4,3+(3+Math.sin(phase)*3)*(id===13?soundtrack.beat():1),col)
-  else if(id===6||id===19)rect(u,7+Math.round(Math.sin(phase)*2),6,2,col)
-  else if(id===11||id===12)rect(u,8,4,3,j===7?'white':'hsl('+(id===11?280:155)+' 88% '+(45+30*Math.cos(phase))+'%)')
-  else if(id===14)rect(u,7,3,5,j%2?'#ff477c':'white')
-  else if((j+id)%3===0)rect(u,7,3,4,col)
-  if(id===5&&j%3===0)rect(u,13,3,3+j%7,col)
+ const h=Math.min(width*.19,10+width*.057,29)
+ const half=width/2,edge=half-h*.98
+ const neon=ink[id],shade='#090c31'
+ const light=['#1b7ee9','#b72383','#d45212','#0d9882','#bb143f','#485ce5','#6a28e4','#af1350','#7349e9','#4f38ad','#9f431e','#4c1aba','#07836f','#7033dc','#cd4086','#a9381b','#128874','#166bad','#c27530','#1669ee'][id]
+ c.save();c.translate(x,y)
+ c.shadowBlur=0
+ function gradient(...colors){
+  const g=c.createLinearGradient(0,0,0,h)
+  colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+  return g
  }
+ function shape(fill,...coords){
+  c.fillStyle=fill;c.beginPath();c.moveTo(coords[0],coords[1])
+  for(let n=2;n<coords.length;n+=2)c.lineTo(coords[n],coords[n+1])
+  c.closePath();c.fill()
+ }
+ function rect(color,x,y,w,height){c.fillStyle=color;c.fillRect(x,y,w,height)}
+ function shell(a,b,d,r,color){
+  shape(color,-a+r,b,a-r,b,a,b+r,a,d-r,a-r,d,-a+r,d,-a,d-r,-a,b+r)
+ }
+ c.shadowBlur=Math.min(16,h*.55)*Math.min(2,c.getTransform().a)
+ c.shadowColor=neon
+ shell(half,0,h,h*.24,shade)
+ c.shadowBlur=0
+ shell(half-h*.07,h*.06,h*.89,h*.19,gradient('#fff',neon,light,'#161446',light))
+ shell(half-h*.24,h*.32,h*.79,h*.12,shade)
+ const rail=id===8?c.createLinearGradient(-half,0,half,0):neon
+ if(id===8)for(let n=0;n<=6;n++)rail.addColorStop(n/6,'hsl('+(n*60+t*70)%360+' 100% 70%)')
+ rect(rail,-half+.25*h,0,width-.5*h,h*.21)
+ // The central 32% matches the perfect-hit threshold in physics.js.
+ rect('#fff',-width*.16,0,width*.32,h*.21)
+ const center=width*.16
+ shape('#fff',-center,0,-center+h*.22,0,-center,h*.33)
+ shape('#fff',center,0,center-h*.22,0,center,h*.33)
+ const count=Math.max(2,Math.floor(edge/(h*.32))),pitch=edge/count
+ const beat=id===13?soundtrack.beat():1
  for(const sign of [-1,1]){
   c.save();c.scale(sign,1)
-  rect(39,3,9,9,glow);rect(42,5,4,4,'white')
-  if(id>=4){
-   rect(34,11,10,tooth,glow)
-   rect(45,-tooth,4,tooth+2,glow)
-   if(id===7||id===10||id===18){
-    rect(35,-7,4,9,glow);rect(40,-13,4,14,glow);rect(41,-6,3,4,'#fff')
-    if(id===7){rect(33,-2,14,5,'#ffb331');rect(38,-4,5,3,'#bfff60')}
+  for(let i=1;i<count;i++){
+   const u=i*pitch,phase=t*4-i*.67
+   const wave=(1+Math.cos(phase))*.5
+   c.globalAlpha=.4+wave*.6
+   if(id===6||id===19){
+    c.strokeStyle=neon;c.lineWidth=h*.085;c.beginPath()
+    c.moveTo(u,h*(.45+.22*(i%2)));c.lineTo(u+pitch,h*(.45+.22*((i+1)%2)));c.stroke()
+   }else if(id===4||id===13){
+    const height=h*(.12+.26*wave*beat)
+    rect(id===4&&wave>.55?'#ffcd49':neon,u,h*.74-height,pitch*.68,height)
+   }else if(id===8||id===14||id===16){
+    shape(id===8?rail:i%2?neon:'#fff',u,h*.72,u+h*.15,h*.4,u+pitch*.85+h*.15,h*.4,u+pitch*.85,h*.72)
+   }else if(id===11||id===12||id===9){
+    c.fillStyle=neon;c.beginPath();c.arc(u,h*.55,h*(.052+wave*.07),0,Math.PI*2);c.fill()
+   }else{
+    rect(neon,u,h*.45,pitch*.62,h*.19)
+    rect('#fff',u,h*.45,pitch*.62,h*.045)
+   }
+   if(id===5){
+    const depth=h*(.08+.28*((i*7)%5)/4)
+    shape(i%2?neon:'#477abd',u,h*.92,u+pitch,h*.92,u+pitch*.3,h+depth)
    }
   }
+  c.globalAlpha=1
+  c.translate(half,0);c.scale(h,h)
+  shape(light,-1.03,.28,-.19,.28,-.08,.51,-.32,.93,-.77,.93)
+  shape(neon,-.98,.31,-.23,.31,-.12,.52,-.32,.74,-.73,.74)
+  shape(shade,-.77,.38,-.29,.38,-.44,.64,-.63,.64)
+  rect('white',-.61,.43,.21,.1)
+  if([7,10,18].includes(id)){
+   shape(id===7?'#ffc341':neon,-1.2,.25,-.85,.13,-.66,.25,-.4,.02,-.32,.24,0,.07,-.29,.62,-.69,.75)
+   shape(shade,-.85,.31,-.25,.25,-.55,.54)
+   rect('#fff',-.58,.31,.16,.09)
+  }
+  if(id===15||id===17)shape(neon,-.88,.75,-.53,1.14,-.2,.7,-.5,.87)
   c.restore()
  }
- rect(-10,0,20,3,'white')
- if(id>=4&&id!==13)stamp(c,['🔥','❄','ϟ','◆','♦','☾','♛','◉','👽','','✿','☠','★','⚓','☀','⌘'][id-4],0,10,13,glow)
+ // Faceted jewel along the centre line.
+ const r=h*.33
+ c.translate(0,h*.57)
+ shape(shade,-r*1.35,0,0,-r,r*1.35,0,0,r)
+ shape(neon,-r,0,0,-r*.76,r,0,0,r*.76)
+ shape('white',-r,0,0,-r*.76,r*.42,0)
+ shape(light,-r,0,r,0,0,r*.76)
  c.restore()
 }
 function ribbon(c,id,points,x,y,w,h,d,combo,skin){

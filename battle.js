@@ -231,7 +231,7 @@ async function poll(c){
 function draw(c){
  if(client!==c||view!=='live')return
  const s=c.s,canvas=$('pitch'),z=canvas.getContext('2d')
- const ratio=Math.min(2,devicePixelRatio)
+ const ratio=fieldRatio(W,H)
  if(canvas.width!==Math.floor(W*ratio)||canvas.height!==Math.floor(H*ratio)){
   canvas.width=W*ratio;canvas.height=H*ratio
  }
@@ -277,9 +277,7 @@ function draw(c){
   label(String(i===s.me?r.points:s.points[i]),x+w/2,y+size*2.35*scale,size*1.65,'#fff')
   const ballSize=Math.min(w*.052,h*.08)
   const pw=r.width*w,py=y+.79*h+ballSize/2
-  z.fillStyle=tint;z.fillRect(x+r.p*w-pw/2,py,pw,Math.max(3,pw*.11))
-  z.fillStyle='#fff';z.fillRect(x+r.p*w-pw*.13,py,pw*.26,Math.max(1,pw*.04))
-  if(i===s.me&&profile.pad>=4)platform(z,x+r.p*w,py,pw,profile.pad,now/1000)
+  platform(z,x+r.p*w,py,pw,i===s.me?profile.pad:i,now/1000)
   if(r.shield)barrier(z,x,y+.88*h,w,i===s.me?profile.guard:0,now/1000)
   if(r.spark)burstArt(z,profile.burst,x+r.spark.x*w,y+.79*h,w*.2,(r.tick-r.spark.tick)/27)
   if(r.power){

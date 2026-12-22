@@ -6,7 +6,7 @@ function preview(k,i){
  return '<canvas class="swatch" data-kind="'+k+'" data-art="'+i+'" width="208" height="152"></canvas>'
 }
 function swatch(el,t){
- const k=el.dataset.kind,i=+el.dataset.art,c=el.getContext('2d')
+ const k=el.dataset.kind,i=+el.dataset.art,c=detailCanvas(el,208,152,el.closest('dialog')?3:2)
  c.clearRect(0,0,208,152);c.save()
  const hue=ink[i+3]||ink[i%18]
  const pulse=1+.09*Math.sin(t*5)
@@ -212,7 +212,7 @@ function fitting(look){
 }
 function drawDemo(){
  if(!demo||!panel.open||!demo.canvas.isConnected){demo=null;return}
- const {canvas,r,look}=demo,c=canvas.getContext('2d')
+ const {canvas,r,look}=demo,c=detailCanvas(canvas,520,290,2)
  const now=performance.now(),steps=Math.min(6,Math.floor((now-demo.last)*.06))
  if(r.over){demo.r=createRun(1,124);return}
  for(let i=0;i<steps;i++){
