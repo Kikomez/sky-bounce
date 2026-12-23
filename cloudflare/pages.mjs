@@ -14,3 +14,9 @@ if(!live){
  await copyFile(new URL('./reserve.html',import.meta.url),new URL('index.html',pages))
 }
 console.log(live?'Juego preparado':'Traslado pendiente. Juego en GitHub Pages.')
+// Expose only the short revision, so releases can be verified independently of D1.
+const revision=process.env.CF_PAGES_COMMIT_SHA
+if(revision&&/^[a-f0-9]{40}$/i.test(revision)){
+ const {writeFile}=await import('node:fs/promises')
+ await writeFile(new URL('revision.txt',pages),revision.slice(0,7)+'\n')
+}
