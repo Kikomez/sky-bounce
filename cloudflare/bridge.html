@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sky Bounce · Trasladar progreso</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100svh;background:radial-gradient(ellipse at top,#35227c,#09052a 75%);color:#e9eaff;font:17px/1.5 system-ui}
+main{width:min(92vw,460px);padding:26px;border:2px solid #816aff;border-radius:20px;background:#1a1055;box-shadow:0 10px 38px #0005}h1{color:#ffda4a;font-size:30px;margin:0}small{color:#92f6ff}button,a{display:block;width:100%;margin-top:16px;text-align:center}button{background:#ffcf32;color:#23103e;font:inherit;font-weight:bold;padding:12px;border:0;border-radius:10px;cursor:pointer}a{color:#a6f5ff}button[hidden],a[hidden]{display:none}
+</style>
+<main><small>SKY BOUNCE</small><h1>Tu progreso</h1>
+<p id="info" role="status">Comprobando los datos de este dispositivo…</p>
+<button hidden id="move">Copiar mi progreso</button><a hidden id="play">Ir al juego</a>
+</main><script src="./bridge.js"></script></html>

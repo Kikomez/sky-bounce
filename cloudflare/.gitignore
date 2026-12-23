@@ -1,0 +1,7 @@
+build/
+.wrangler/
+.dev.vars*
+.env*
+*.sqlite*
+*.sql
+*.json
