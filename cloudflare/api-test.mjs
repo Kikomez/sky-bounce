@@ -3,8 +3,15 @@ import {DatabaseSync} from 'node:sqlite'
 import {readFileSync,readdirSync} from 'node:fs'
 import worker from './build/test-worker.mjs'
 const db=new DatabaseSync(':memory:')
+const probe=new Request('https://sky-bounce.pages.dev/api/preflight')
+const pending={DB:{prepare(q){return {first:()=>db.prepare(q).get()}}}}
+assert.equal((await worker.fetch(probe,pending)).status,204)
+assert.equal((await worker.fetch(probe,{})).status,503)
+assert.equal((await worker.fetch(probe,{...pending,SKY_PHASE:'live'})).status,404)
+assert.equal((await worker.fetch(new Request(probe.url,{method:'POST'}),pending)).status,404)
 const dir=new URL('../backend/drizzle/',import.meta.url)
 for(const name of readdirSync(dir).filter(n=>n.endsWith('.sql')).sort())db.exec(readFileSync(new URL(name,dir),'utf8'))
+assert.equal((await worker.fetch(probe,pending)).status,409)
 const env={SKY_PHASE:'live',DB:{
  prepare(q){const stmt=db.prepare(q);return {bind(...v){return {
   all:()=>({results:stmt.all(...v)}),first:()=>stmt.get(...v),run:()=>({meta:stmt.run(...v)})

@@ -7,6 +7,14 @@ export default {
   const url=new URL(req.url)
   if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req)
   if(url.origin!==canonical)return new Response(null,{status:404})
+  // Temporary preflight, available only before staging or activation.
+  if(url.pathname==='/api/preflight'&&!env.SKY_PHASE&&req.method==='GET'){
+   const status=code=>new Response(null,{status:code,headers:{'Cache-Control':'no-store'}})
+   try{
+    const row=await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'").first()
+    return status(row.n===0?204:409)
+   }catch{return status(503)}
+  }
   if(!routes.has(url.pathname))return new Response(null,{status:404})
   const origin=req.headers.get('Origin')
   const same=origin===url.origin
