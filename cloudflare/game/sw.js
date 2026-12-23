@@ -1,12 +1,14 @@
-const release='5.2.1'
+const release='5.2.2'
 const cacheName='sky-bounce-'+release
 const files=['index.html','sky.webp','portrait.webp','pixel.woff2','scenery.js','frenzy.js','game.js','duel.js','stages.js','chaos.js','physics.js','music.js','battle.js','friends.js','ocean.webp','jungle.webp','lava.webp','neon.webp','style.css','club.css','boutique.css','evolution.js','boutique.js','wardrobe.js','dawn.svg','club.js','cloud.js','heroes.webp','temple.webp','frost.webp','shrine.webp','astral.webp','icon.png','small.png','app.webmanifest']
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  // A new release must not reuse responses from the browser's HTTP cache.
  await Promise.all(files.map(async file=>{
-  const res=await fetch(file+'?build='+release,{cache:'no-store'})
-  if(!res.ok)throw Error(file)
+  // Pages redirects /index.html to /. A cached redirect cannot serve a navigation.
+  const path=file==='index.html'?'./':file
+  const res=await fetch(path+'?build='+release,{cache:'no-store',redirect:'error'})
+  if(!res.ok||res.redirected)throw Error(file)
   if(file==='index.html'&&!(await res.clone().text()).includes('name="release" content="'+release+'"'))throw Error('Release mismatch')
   await cache.put(file,res)
  }))
@@ -25,5 +27,9 @@ self.onfetch=e=>{
  if(e.request.method!=='GET'||!url.href.startsWith(scope))return
  const file=url.href.slice(scope.length).split('?')[0]||'index.html'
  if(!files.includes(file))return
- e.respondWith(caches.open(cacheName).then(async cache=>(await cache.match(file))||fetch(e.request)))
+ e.respondWith((async()=>{
+  const cached=await (await caches.open(cacheName)).match(file)
+  if(cached&&!cached.redirected)return cached
+  return fetch(e.request)
+ })())
 }
