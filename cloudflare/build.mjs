@@ -17,12 +17,22 @@ function change(s,from,to){
 }
 for(const f of [...files,'version.json','actualizar.html','sw.js','FONT-LICENSE.txt']){
  if(!/^[a-zA-Z0-9._-]+$/.test(f)||f.startsWith('.'))throw Error('Invalid asset')
+ if(f==='index.html'){
+  const html=change(change(await read(f),'<script src="music.js">','<template id="scripts"><script src="music.js">'),'</body>','</template><script src="start.js"></script></body>')
+  await writeFile(resolve(site,f),html)
+  continue
+ }
+ if(f==='sw.js'){
+  await writeFile(resolve(site,f),change(sw,"const files=['index.html'","const files=['start.js','index.html'"))
+  continue
+ }
  if(!['game.js','battle.js'].includes(f)){
   await copyFile(resolve(root,f),resolve(site,f))
   continue
  }
  let src=await read(f)
  if(f==='game.js'){
+  src=change(src,"addEventListener('DOMContentLoaded',()=>requestAnimationFrame(frame),{once:true})","addEventListener('sky-loaded',()=>requestAnimationFrame(frame),{once:true})")
   src=change(src,"const api='https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/scores'","const api=location.origin+'/api/scores'")
   src=change(src,"const publishedGame=location.origin==='https://kikomez.github.io'","const publishedGame=location.protocol==='https:'||location.hostname==='localhost'")
  }
@@ -50,3 +60,6 @@ await copy('bridge.js',resolve(site,'bridge.js'))
 for(const name of ['index.html','actualizar.html'])await copy('bridge.html',resolve(redirect,name))
 await copy('bridge.js',resolve(redirect,'bridge.js'))
 await copy('redirect-sw.js',resolve(redirect,'sw.js'))
+
+await copy('start.js',resolve(site,'start.js'))
+await copy('bridge.html',resolve(site,'bienvenida.html'))
