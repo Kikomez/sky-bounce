@@ -8,6 +8,21 @@ export default {
   const url=new URL(req.url)
   if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req)
   if(url.origin!==canonical)return new Response(null,{status:404})
+  // One response to a top-level form navigation. Never persist or log the payload.
+  if(url.pathname==='/api/traslado'){
+   const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff'}
+   const fail=status=>new Response('No se pudo trasladar el perfil. La copia original sigue guardada. Vuelve a https://kikomez.github.io/sky-bounce/?archivo=1',{status,headers})
+   if(req.method!=='POST'||req.headers.get('Origin')!==legacy||env.SKY_PHASE!=='live')return fail(403)
+   if(req.headers.get('Sec-Fetch-Dest')&&req.headers.get('Sec-Fetch-Dest')!=='document')return fail(403)
+   if(!req.headers.get('Content-Type')?.startsWith('text/plain'))return fail(415)
+   const size=Number(req.headers.get('Content-Length'))
+   if(!size||size>11000000)return fail(413)
+   const body=(await req.text()).trimEnd()
+   const value=body.slice(5)
+   if(!body.startsWith('copy=')||value.length<40||/[^A-Za-z0-9+/=]/.test(value))return fail(400)
+   const html=/*RECEIVER*/null
+   return new Response(html.replace('__CIPHER__',value),{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
+  }
   // Temporary preflight, available only before staging or activation.
   if(url.pathname==='/api/preflight'&&!env.SKY_PHASE&&req.method==='GET'){
    const status=code=>new Response(null,{status:code,headers:{'Cache-Control':'no-store'}})

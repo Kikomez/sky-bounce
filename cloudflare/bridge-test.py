@@ -2,7 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse
-import os
+import os,subprocess
 
 out=Path(__file__).parent/'build'
 source='https://kikomez.github.io/sky-bounce/'
@@ -21,53 +21,70 @@ def route(req):
     else:
         req.abort()
 
-with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'))
-    for clash in [False,True]:
-        ctx=browser.new_context(service_workers='block',storage_state={'cookies':[], 'origins':[
-          {'origin':source.split('/sky-bounce')[0],'localStorage':[{'name':k,'value':v} for k,v in {**data,'otherApp':'not part of this game'}.items()]},
-          {'origin':target,'localStorage':[{'name':'skyKey','value':'b'*64}] if clash else []}]})
-        ctx.route('**/*',route)
-        p=ctx.new_page()
-        p.set_default_timeout(6500)
-        p.goto(source+'?duelo=45#sala=TEST')
-        with p.expect_popup() as event:p.click('#move')
-        child=event.value
-        child.set_default_timeout(6500)
-        child.click('#move')
-        if clash:
-            child.get_by_text('Ya hay datos',exact=False).wait_for()
-            assert child.evaluate('({...localStorage})')=={'skyKey':'b'*64}
-            assert not p.evaluate('localStorage.skyTransferDone')
-        else:
-            p.wait_for_selector('#play')
-            assert child.evaluate('({...localStorage})')==data
-            assert child.eval_on_selector('#play','el=>el.href')==target+'/?duelo=45#sala=TEST'
-        assert all(p.evaluate('k=>localStorage.getItem(k)',k)==v for k,v in data.items())
-        ctx.close()
-    print('Profile transfer, pending scores, duel links, origin isolation and collision protection OK')
-    browser.close()
-
 def full_route(req):
     url=urlparse(req.request.url)
+    if url.path=='/api/traslado':
+        assert req.request.method=='POST'
+        assert req.request.all_headers()['origin']=='https://kikomez.github.io'
+        blob=req.request.post_data_buffer
+        assert data['skyKey'].encode() not in blob
+        html=subprocess.check_output(['node','--input-type=module','-e',worker],input=blob,cwd=out)
+        req.fulfill(content_type='text/html',body=html)
+        return
     if url.hostname=='kikomez.github.io':
         return route(req)
     name=url.path.strip('/') or 'index.html'
-    if name in ['bienvenida','traslado']: name+='.html'
+    if name in ['bienvenida','traslado','entrada']: name+='.html'
     f=out/'public'/name
     if url.hostname=='sky-bounce.pages.dev' and f.is_file() and not name.startswith('_'):
         req.fulfill(path=f)
     else:
         req.abort()
 
+worker="""
+import worker from './test-worker.mjs'
+import {readFileSync} from 'node:fs'
+const body=readFileSync(0)
+const res=await worker.fetch(new Request('https://sky-bounce.pages.dev/api/traslado',{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'text/plain','Content-Length':String(body.length)},body}),{SKY_PHASE:'live'})
+if(res.status!==200)throw Error(res.status)
+process.stdout.write(await res.text())
+"""
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'))
+    for case in ['transfer','new','clash','existing']:
+        before={'otherApp':'unrelated'}
+        if case!='new':before.update(data)
+        after={'clash':{'skyKey':'b'*64},'existing':{**data,'skyPlayer':'{"coins":901,"xp":998}'}}.get(case,{})
+        ctx=browser.new_context(service_workers='block',storage_state={'cookies':[], 'origins':[
+          {'origin':source.split('/sky-bounce')[0],'localStorage':[{'name':k,'value':v} for k,v in before.items()]},
+          {'origin':target,'localStorage':[{'name':k,'value':v} for k,v in after.items()]}]})
+        ctx.route('**/*',full_route)
+        p=ctx.new_page()
+        p.set_default_timeout(12000)
+        p.on('pageerror',lambda e: print('error',str(e)[:100]))
+        p.on('console',lambda msg:print(msg.text[:110]) if msg.type=='error' and 'Refused' in msg.text else None)
+        p.goto(source+'?duelo=45#sala=TEST',wait_until='commit')
+        if case=='clash':
+            p.get_by_text('Ya hay datos',exact=False).wait_for()
+            assert p.evaluate('({...localStorage})')==after
+        else:
+            p.wait_for_url(target+'/?duelo=45#sala=TEST')
+            p.wait_for_function('!!localStorage.skyKey')
+            if case!='new':
+                assert p.evaluate('localStorage.skyAlias')=='Sol'
+                assert p.evaluate('JSON.parse(localStorage.skyPlayer).coins')==(901 if case=='existing' else 124)
+                assert p.evaluate('localStorage.otherApp') is None
+                assert p.evaluate('localStorage.skyCloud')==data['skyCloud']
+                assert p.evaluate('localStorage["skyPending:"+"a".repeat(32)]')==data['skyPending:'+'a'*32]
+        assert len(ctx.pages)==1
+        assert next(o for o in ctx.storage_state()['origins'] if o['origin']=='https://kikomez.github.io')['localStorage']
+        print('Same tab OK',case)
+        ctx.close()
     ctx=browser.new_context(service_workers='block',storage_state={'cookies':[], 'origins':[
         {'origin':'https://kikomez.github.io','localStorage':[{'name':k,'value':v} for k,v in data.items()]}]})
     ctx.route('**/*',full_route)
     original=ctx.new_page()
-    original.goto(source)
-    original.click('summary')
+    original.goto(source+'?archivo=1')
     with original.expect_download() as download:original.click('#save')
     secret=original.inner_text('#code')
     assert len(secret)==32

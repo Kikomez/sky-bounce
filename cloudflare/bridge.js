@@ -34,7 +34,7 @@
  const keyFor=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
  function backup(){
   $('fallback').hidden=$('save').hidden=false
-  $('help').textContent='Si se bloquea la ventana, descarga tu copia y guarda el código por separado. Abre sky-bounce.pages.dev/bienvenida para importarla. No compartas el código.'
+  $('help').textContent='Descarga tu copia y guarda el código por separado. Abre sky-bounce.pages.dev/bienvenida para importarla. No compartas el código.'
   $('save').onclick=async()=>{
    try{
     const data=snapshot()
@@ -67,6 +67,55 @@
    }catch{say('Comprueba el archivo y su código. No se modificó tu progreso.')}
   }
  }
+ // The browser keeps the one-use key in the fragment. Only ciphertext is
+ // submitted to the receiving page, which does not access D1 or store the form.
+ const manual=()=>from+'/sky-bounce/?archivo=1'
+ const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,'0')).join('')
+ async function send(data){
+  const secret=crypto.getRandomValues(new Uint8Array(32))
+  const iv=crypto.getRandomValues(new Uint8Array(12))
+  const plain=new TextEncoder().encode(JSON.stringify({data,search:location.search,hash:location.hash}))
+  const bytes=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFor(secret),plain))
+  if(bytes.length>8000000||JSON.stringify(snapshot())!==JSON.stringify(data))throw Error()
+  const form=document.createElement('form'),input=document.createElement('input')
+  form.method='post'
+  form.action=to+'/api/traslado#'+hex(secret)
+  form.enctype='text/plain'
+  input.type='hidden';input.name='copy'
+  let binary=String.fromCharCode(...iv)
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
+  input.value=btoa(binary)
+  form.append(input);document.body.append(form)
+  form.submit()
+ }
+ async function receive(){
+  const code=location.hash.slice(1)
+  history.replaceState(null,'','/traslado')
+  const box=$('packet')
+  const payload=box.textContent
+  box.remove()
+  if(!/^[a-f0-9]{64}$/.test(code))throw Error()
+  const bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0))
+  const key=await keyFor(Uint8Array.from(code.match(/../g),n=>parseInt(n,16)))
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
+  const {data,search,hash}=JSON.parse(new TextDecoder().decode(plain))
+  if(!valid(data))throw Error()
+  const dest=new URL(to+'/')
+  dest.search=search;dest.searchParams.delete('recuperar');dest.hash=hash
+  const current=snapshot()
+  if(current.skyKey===data.skyKey){
+   // A previous transfer may have accumulated more progress at this origin.
+   location.replace(dest.href);return
+  }
+  if(restore(data)){location.replace(dest.href);return}
+  if(valid(current)){
+   play.href=dest.href;play.textContent='Continuar con el jugador de este navegador';play.hidden=false
+  }
+ }
+ function manualLink(){
+  say('No se pudo completar el traslado automático. La copia original sigue a salvo.')
+  play.href=manual();play.textContent='Recuperar mediante archivo';play.hidden=false
+ }
  if(window.top!==window)return
  try{
   if(location.origin===from){
@@ -76,34 +125,23 @@
     if(new URLSearchParams(location.search).has('recuperar')){
      say('No hay un perfil aquí. Abre la dirección antigua en el dispositivo, navegador o app donde jugabas.');return
     }
-    location.replace(entry);return
-   }
-   if(initial.skyKey&&localStorage.skyTransferDone===initial.skyKey&&!new URLSearchParams(location.search).has('recuperar')){
-    location.replace(entry);return
+    location.replace(to+'/entrada'+location.search+location.hash);return
    }
    if(!valid(initial)){say('No se pudo identificar tu perfil. Los datos originales siguen aquí. No borres el almacenamiento.');return}
-   say('Sky Bounce se muda a sky-bounce.pages.dev. Cierra las demás partidas. Puedes copiar tu jugador, inventario, récords, clave de recuperación y envíos pendientes en este navegador. Conservarás la copia original.')
-   move.hidden=false
-   backup()
-   let child,sent
-   move.onclick=()=>{
-    sent=null
-    child=window.open(to+'/traslado'+location.search+location.hash,'_blank')
-    say(child?'Confirma el traslado en la nueva pestaña.':'Permite abrir la nueva pestaña para copiar tu progreso y vuelve a intentarlo.')
+   const archive=()=>{
+    backup();$('fallback').open=true
+    say('Conserva tu perfil con una copia cifrada. Tu progreso original seguirá guardado aquí.')
    }
-   addEventListener('message',e=>{
-    if(!child||e.source!==child||e.origin!==to)return
-    if(e.data==='sky-ready'){
-     sent=snapshot()
-     if(!valid(sent)||sent.skyKey!==initial.skyKey){say('El jugador ha cambiado. Recarga para volver a intentarlo.');return}
-     child.postMessage({kind:'sky-copy',data:sent},to)
-    }else if(e.data==='sky-done'&&sent){
-     if(JSON.stringify(snapshot())!==JSON.stringify(sent)){say('El perfil ha cambiado durante el traslado. Se conservan ambas copias.');return}
-     localStorage.skyTransferDone=sent.skyKey
-     say('Copia verificada. Juega a partir de ahora en la nueva dirección.');move.hidden=true;play.href=entry;play.hidden=false
-    }
-   })
+   if(new URLSearchParams(location.search).has('archivo')){archive();return}
+   if(!document.querySelector('meta[name="auto-transfer"]')){archive();return}
+   say('Trasladando tu jugador a Sky Bounce…')
+   send(initial).catch(archive)
   }else if(location.origin===to){
+   if($('packet')){receive().catch(manualLink);return}
+   if(location.pathname==='/entrada'){
+    if(!Object.keys(snapshot()).length)sessionStorage.skyStart='new'
+    location.replace(entry);return
+   }
    importFile()
    if(location.pathname.startsWith('/bienvenida')){
     document.querySelector('h1').textContent='Sky Bounce'

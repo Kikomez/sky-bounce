@@ -1,5 +1,5 @@
 // Take over old navigations without erasing any existing caches, profiles or pending scores.
-const bridgeCache='sky-transfer-v1'
+const bridgeCache='sky-transfer-v2'
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(bridgeCache)
  for(const file of ['index.html','bridge.js']){
