@@ -1,0 +1,18 @@
+CREATE TABLE scores ( player TEXT PRIMARY KEY, alias TEXT NOT NULL, points INTEGER NOT NULL CHECK(points BETWEEN 1 AND 100000), achieved INTEGER NOT NULL );
+CREATE INDEX leaderboard ON scores(points DESC, achieved, player);
+CREATE TABLE boards ( mode INTEGER NOT NULL, period TEXT NOT NULL, player TEXT NOT NULL, alias TEXT NOT NULL, points INTEGER NOT NULL, achieved INTEGER NOT NULL, country TEXT NOT NULL, avatar INTEGER NOT NULL, PRIMARY KEY(mode,period,player) );
+CREATE INDEX board_order ON boards(mode,period,points DESC,achieved,player);
+CREATE TABLE battle_rooms ( code TEXT PRIMARY KEY, rev INTEGER NOT NULL, expires INTEGER NOT NULL, data TEXT NOT NULL );
+CREATE INDEX room_expiry ON battle_rooms(expires);
+CREATE TABLE battle_results ( id TEXT PRIMARY KEY, finished INTEGER NOT NULL, winner TEXT NOT NULL, loser TEXT NOT NULL, champion TEXT NOT NULL, opponent TEXT NOT NULL, tally INTEGER NOT NULL );
+CREATE INDEX battle_wins ON battle_results(winner,finished);
+CREATE INDEX battle_losses ON battle_results(loser,finished);
+CREATE TABLE partidas ( id INTEGER PRIMARY KEY, player TEXT NOT NULL, run_id TEXT NOT NULL, mode INTEGER NOT NULL, alias TEXT NOT NULL, avatar INTEGER NOT NULL, country TEXT NOT NULL, points INTEGER NOT NULL, published INTEGER NOT NULL, UNIQUE(player,run_id) );
+CREATE INDEX partidas_mode ON partidas(mode,id DESC);
+CREATE INDEX partidas_player_mode ON partidas(player,mode,id DESC);
+CREATE TABLE progress_backups ( owner TEXT PRIMARY KEY, version INTEGER NOT NULL, updated INTEGER NOT NULL, payload TEXT NOT NULL );
+CREATE TABLE pilots ( id TEXT PRIMARY KEY, player TEXT UNIQUE NOT NULL, tag TEXT UNIQUE NOT NULL, name TEXT NOT NULL, country TEXT NOT NULL, hero INTEGER NOT NULL, seen INTEGER NOT NULL, available INTEGER NOT NULL );
+CREATE TABLE friendships ( a TEXT NOT NULL, b TEXT NOT NULL, sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, star_a INTEGER NOT NULL DEFAULT 0, star_b INTEGER NOT NULL DEFAULT 0, host TEXT, room TEXT, until_ms INTEGER, PRIMARY KEY(a,b) );
+CREATE INDEX friends_by_b ON friendships(b);
+CREATE TABLE player_style ( player TEXT PRIMARY KEY, frame INTEGER NOT NULL, epithet INTEGER NOT NULL );
+SELECT type, COUNT(*) AS total FROM sqlite_master WHERE type IN ('table','index') AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' GROUP BY type;
