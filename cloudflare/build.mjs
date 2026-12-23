@@ -33,7 +33,9 @@ await writeFile(resolve(site,'_headers'),'/sw.js\n  Cache-Control: no-cache\n/ve
 const server=await read('backend/worker/index.js')
 if(!server.startsWith(await read('physics.js')))throw Error('Replay mismatch')
 // Cloudflare Pages advanced mode. One self-contained module; only API routes invoke it.
-const adapter=await read('cloudflare/worker.mjs')
+const schema=(await read('cloudflare/esquema-d1.txt')).split(';').map(s=>s.trim()).filter(s=>s.startsWith('CREATE '))
+assert.equal(schema.length,17)
+const adapter=change(await read('cloudflare/worker.mjs'),'/*SCHEMA*/[]',JSON.stringify(schema))
 const code=change(server,'export default {async fetch','const game={async fetch')+'\n'+adapter
 assert.equal((code.match(/export default/g)||[]).length,1)
 await writeFile(resolve(site,'_worker.js'),code)

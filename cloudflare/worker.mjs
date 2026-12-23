@@ -11,8 +11,15 @@ export default {
   if(url.pathname==='/api/preflight'&&!env.SKY_PHASE&&req.method==='GET'){
    const status=code=>new Response(null,{status:code,headers:{'Cache-Control':'no-store'}})
    try{
-    const row=await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'").first()
-    return status(row.n===0?204:409)
+    const schema=/*SCHEMA*/[]
+    const normalize=s=>s.replace(/\s+/g,'').toLowerCase()
+    const {results}=await env.DB.prepare("SELECT sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'").all()
+    const actual=new Set(results.map(r=>normalize(r.sql)))
+    if(actual.size!==schema.length||schema.some(s=>!actual.has(normalize(s))))return status(409)
+    const tables=schema.filter(s=>s.startsWith('CREATE TABLE ')).map(s=>s.split(' ')[2])
+    const check=tables.map(t=>'EXISTS(SELECT 1 FROM '+t+')').join(' OR ')
+    const row=await env.DB.prepare('SELECT '+check+' AS occupied').first()
+    return status(row.occupied===0?204:412)
    }catch{return status(503)}
   }
   if(!routes.has(url.pathname))return new Response(null,{status:404})

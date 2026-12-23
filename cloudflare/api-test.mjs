@@ -4,14 +4,14 @@ import {readFileSync,readdirSync} from 'node:fs'
 import worker from './build/test-worker.mjs'
 const db=new DatabaseSync(':memory:')
 const probe=new Request('https://sky-bounce.pages.dev/api/preflight')
-const pending={DB:{prepare(q){return {first:()=>db.prepare(q).get()}}}}
-assert.equal((await worker.fetch(probe,pending)).status,204)
+const pending={DB:{prepare(q){return {all:()=>({results:db.prepare(q).all()}),first:()=>db.prepare(q).get()}}}}
+assert.equal((await worker.fetch(probe,pending)).status,409)
 assert.equal((await worker.fetch(probe,{})).status,503)
 assert.equal((await worker.fetch(probe,{...pending,SKY_PHASE:'live'})).status,404)
 assert.equal((await worker.fetch(new Request(probe.url,{method:'POST'}),pending)).status,404)
 const dir=new URL('../backend/drizzle/',import.meta.url)
 for(const name of readdirSync(dir).filter(n=>n.endsWith('.sql')).sort())db.exec(readFileSync(new URL(name,dir),'utf8'))
-assert.equal((await worker.fetch(probe,pending)).status,409)
+assert.equal((await worker.fetch(probe,pending)).status,204)
 const env={SKY_PHASE:'live',DB:{
  prepare(q){const stmt=db.prepare(q);return {bind(...v){return {
   all:()=>({results:stmt.all(...v)}),first:()=>stmt.get(...v),run:()=>({meta:stmt.run(...v)})
@@ -41,5 +41,8 @@ assert.equal((await call('battle',{op:'records',key})).status,200)
 const trial={token:'a'.repeat(64),payload:btoa('x'.repeat(200)),version:0,op:'save'}
 assert.equal((await call('backup',trial)).status,200)
 assert.equal((await (await call('backup',{...trial,op:'read'})).json()).payload,trial.payload)
+assert.equal((await worker.fetch(probe,pending)).status,412)
+db.exec('DROP INDEX leaderboard')
+assert.equal((await worker.fetch(probe,pending)).status,409)
 db.close()
 console.log('Cloudflare adapter · same-origin and legacy scores, retries, battle, backups and foreign origins OK')
