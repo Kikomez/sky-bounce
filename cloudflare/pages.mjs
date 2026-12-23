@@ -1,15 +1,20 @@
 // Pages Git build. Keep players on the original site until the verified cutover.
 import './build.mjs'
 await import('./api-test.mjs')
-import {mkdir,copyFile,readdir,rm} from 'node:fs/promises'
+import {mkdir,copyFile,readdir,rm,readFile,writeFile} from 'node:fs/promises'
 const build=new URL('./build/',import.meta.url)
 const pages=new URL('pages/',build)
 const site=new URL('public/',build)
-const live=process.env.SKY_PHASE==='live'
+const phase=process.env.SKY_PHASE||'read'
+const live=phase==='live'
 await rm(pages,{recursive:true,force:true})
 await mkdir(pages)
 const files=live?await readdir(site):['_worker.js','_routes.json']
 for(const name of files)await copyFile(new URL(name,site),new URL(name,pages))
+const moduleFile=new URL('_worker.js',pages)
+const code=await readFile(moduleFile,'utf8')
+if(!code.includes("/*DEPLOY_PHASE*/''"))throw Error('Missing phase marker')
+await writeFile(moduleFile,code.replace("/*DEPLOY_PHASE*/''",JSON.stringify(phase)))
 if(!live){
  await copyFile(new URL('./reserve.html',import.meta.url),new URL('index.html',pages))
 }
