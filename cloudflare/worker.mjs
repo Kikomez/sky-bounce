@@ -34,6 +34,11 @@ export default {
   const forwarded=new Request(url,req)
   if(same)forwarded.headers.set('Origin',legacy)
   const response=await game.fetch(forwarded,env)
+  if(!same&&url.pathname==='/scores'&&req.method==='GET'){
+   const check=new Response(response.body,response)
+   check.headers.set('X-Sky-Phase',env.SKY_PHASE==='live'?'live':'read')
+   return check
+  }
   if(!same)return response
   const result=new Response(response.body,response)
   result.headers.set('Access-Control-Allow-Origin',origin)

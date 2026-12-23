@@ -5,8 +5,8 @@ import {mkdir,copyFile,readdir,rm,readFile,writeFile} from 'node:fs/promises'
 const build=new URL('./build/',import.meta.url)
 const pages=new URL('pages/',build)
 const site=new URL('public/',build)
-const phase=process.env.SKY_PHASE||'read'
-const live=phase==='live'
+const phase=process.env.SKY_PHASE||'live'
+const live=false // API first. Keep the public landing page during verification.
 await rm(pages,{recursive:true,force:true})
 await mkdir(pages)
 const files=live?await readdir(site):['_worker.js','_routes.json']
