@@ -1,47 +1,18 @@
 <!doctype html>
-<html lang="es">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#090452">
-<meta name="release" content="5.2.1" data-built="2026-12-22T14:05:44.844Z">
-<title>Sky Bounce</title>
-<link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png">
-<link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="club.css"><link rel="stylesheet" href="boutique.css">
-<body>
-<div id="skyLayers" aria-hidden="true"><div></div></div>
-<canvas id="scene"></canvas>
-<header>
-<button id="best" aria-label="Ver ranking"><svg viewBox="0 0 16 16" fill="#ffcc32"><path d="M4 1h8v1h4v5h-2v2h-3v1H9v2h3v2H4v-2h3v-2H5V9H2V7H0V2h4zm0 3H2v2h1v1h1zm8 0v3h1V6h1V4z"/><path fill="#fff69d" d="M5 2h2v5H5z"/></svg> <span>RÉCORD <b id="high">0</b></span></button>
-<button id="progress"><span id="wallet"></span><span>MISIONES</span></button>
-<div id="score" hidden>0</div>
-<div class="tools"><button id="audio" aria-label="Sonido"><svg viewBox="0 0 16 16"><path d="M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1z"/><path id="waves" d="M10 5h1v1h1v4h-1v1h-1zM12 2h1v1h1v2h1v6h-1v2h-1v1h-1v-2h1V4h-1z"/></svg></button>
-<button id="help" aria-label="Cómo jugar">?</button>
-<button id="pause" aria-label="Pausa" hidden><svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zm6 0h4v12H9z"/></svg></button>
-</div></header>
-<main id="menu">
-<h1 aria-label="Sky Bounce"><canvas id="logo" width="520" height="210"></canvas></h1>
-<button id="identity" hidden><span>Elige tu nombre</span><b id="publicName"></b></button><div id="actions"><button id="choose"></button><button class="primary" id="play"><svg viewBox="0 0 12 14"><path d="M0 0h2v1h2v1h2v2h2v1h2v1h2v2h-2v1H8v1H6v2H4v1H2v1H0z"/></svg>JUGAR</button>
-<button id="battle"><i></i> SKY BATTLE <strong>1 VS 1</strong></button><button id="rank">RANKING</button></div>
-<button id="gift" aria-label="Cofres"><span></span><b>COFRES</b></button>
-</main>
-<div id="hub" hidden></div>
-<nav id="dock" aria-label="Navegación principal"></nav>
-<div id="hud" hidden><div id="goals"></div><div id="hint"></div><div id="bonus"></div></div>
-<dialog id="panel" aria-labelledby="heading"><h2 id="heading"></h2><section></section><footer></footer></dialog>
-<dialog id="mixer" aria-labelledby="mixTitle">
-<h2 id="mixTitle">SONIDO</h2>
-<label for="music">Música <output id="musicValue"></output></label>
-<input id="music" type="range" min="0" max="100">
-<label for="effects">Efectos <output id="effectsValue"></output></label>
-<input id="effects" type="range" min="0" max="100">
-<button id="vibration">Vibración <b></b></button>
-<button id="mute">Modo silencioso <b></b></button>
-<label for="playlist">Banda sonora</label>
-<select id="playlist"></select>
-<button id="listen">▶ Escuchar</button>
-<form method="dialog"><button class="primary">VOLVER</button></form>
-</dialog>
-<script src="music.js"></script><script src="physics.js"></script><script src="chaos.js"></script><script src="duel.js"></script><script src="stages.js"></script><script src="scenery.js"></script><script src="frenzy.js"></script><script src="game.js"></script><script src="club.js"></script><script src="wardrobe.js"></script><script src="evolution.js"></script><script src="boutique.js"></script><script src="cloud.js"></script><script src="battle.js"></script><script src="friends.js"></script>
-</body></html>
+<html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sky Bounce · Trasladar progreso</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100svh;background:radial-gradient(ellipse at top,#35227c,#09052a 75%);color:#e9eaff;font:17px/1.5 system-ui}
+main{width:min(92vw,460px);padding:26px;border:2px solid #816aff;border-radius:20px;background:#1a1055;box-shadow:0 10px 38px #0005}h1{color:#ffda4a;font-size:30px;margin:0}small{color:#92f6ff}button,a{display:block;width:100%;margin-top:16px;text-align:center}button{background:#ffcf32;color:#23103e;font:inherit;font-weight:bold;padding:12px;border:0;border-radius:10px;cursor:pointer}a{color:#a6f5ff}button[hidden],a[hidden]{display:none}
+input{max-width:100%;margin:12px auto;font:inherit}#fallback{font-size:15px;color:#b1ccff}#code{overflow-wrap:anywhere;user-select:all;color:#ffdc48}#fresh{background:#a6f5ff}a{box-sizing:border-box}
+</style>
+<main><small>SKY BOUNCE</small><h1>Tu progreso</h1>
+<p id="info" role="status">Comprobando los datos de este dispositivo…</p>
+<button hidden id="move">Copiar mi progreso</button><a hidden id="play">Ir al juego</a>
+<button hidden id="fresh">Soy nuevo · Jugar</button>
+<details id="fallback" hidden><summary>Otra forma de trasladar el perfil</summary>
+<p id="help"></p><input type="file" id="file" hidden accept=".sky"><button hidden id="save">Descargar copia cifrada</button><output id="code"></output>
+</details></main><script src="./bridge.js"></script></html>

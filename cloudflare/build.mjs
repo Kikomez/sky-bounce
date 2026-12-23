@@ -5,7 +5,7 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=file=>readFile(resolve(root,file),'utf8')
-const sw=await read('sw.js')
+const sw=await read('cloudflare/game/sw.js')
 const files=JSON.parse(sw.match(/const files=(\[.*\])/)[1].replaceAll("'",'"'))
 const out=resolve(root,'cloudflare/build')
 const site=resolve(out,'public')
@@ -18,7 +18,7 @@ function change(s,from,to){
 for(const f of [...files,'version.json','actualizar.html','sw.js','FONT-LICENSE.txt']){
  if(!/^[a-zA-Z0-9._-]+$/.test(f)||f.startsWith('.'))throw Error('Invalid asset')
  if(f==='index.html'){
-  const html=change(change(await read(f),'<script src="music.js">','<template id="scripts"><script src="music.js">'),'</body>','</template><script src="start.js"></script></body>')
+  const html=change(change(await read('cloudflare/game/index.html'),'<script src="music.js">','<template id="scripts"><script src="music.js">'),'</body>','</template><script src="start.js"></script></body>')
   await writeFile(resolve(site,f),html)
   continue
  }
@@ -27,7 +27,7 @@ for(const f of [...files,'version.json','actualizar.html','sw.js','FONT-LICENSE.
   continue
  }
  if(!['game.js','battle.js'].includes(f)){
-  await copyFile(resolve(root,f),resolve(site,f))
+  await copyFile(resolve(root,f==='actualizar.html'?'cloudflare/game/'+f:f),resolve(site,f))
   continue
  }
  let src=await read(f)

@@ -1,6 +1,6 @@
 # Sky Bounce
 
-[Jugar](https://kikomez.github.io/sky-bounce/) · [Clasificación](https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/)
+[Jugar](https://sky-bounce.pages.dev/) · [Trasladar mi progreso](https://kikomez.github.io/sky-bounce/) · [Despliegue](cloudflare/README.md)
 
 Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
 

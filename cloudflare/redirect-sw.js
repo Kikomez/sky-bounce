@@ -20,3 +20,7 @@ self.onfetch=e=>{
   return await cache.match(page?'index.html':'bridge.js')||Response.error()
  }))
 }
+// The old app applies a new release only in its menu, never mid-game.
+self.onmessage=e=>{
+ if(e.data==='version'&&e.ports[0])e.ports[0].postMessage('traslado')
+}
