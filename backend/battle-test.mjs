@@ -7,10 +7,10 @@ db.exec(readFileSync('drizzle/0002_battle.sql','utf8'))
 db.exec(readFileSync('drizzle/0006_friends.sql','utf8'))
 db.exec(readFileSync('drizzle/0001_boards.sql','utf8'))
 db.exec(readFileSync('drizzle/0007_style.sql','utf8'))
-const env={DB:{batch:list=>list.map(x=>x.run()),prepare(sql){
- const q=db.prepare(sql)
- return {bind(...v){return {all:()=>({results:q.all(...v)}),first:()=>q.get(...v),run:()=>({meta:q.run(...v)})}}}
-}}}
+import {memoryDB} from './memory-db.mjs'
+db.exec(readFileSync('drizzle/0000_scores.sql','utf8'))
+db.exec(readFileSync('drizzle/0003_partidas.sql','utf8'))
+const env={SKY_PHASE:'live',DB:memoryDB(db)}
 let now=Date.now(),code
 Date.now=()=>now
 async function call(actor,op='sync',body={},status=200){

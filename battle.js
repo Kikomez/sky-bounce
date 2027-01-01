@@ -59,12 +59,12 @@ function lobby(code='',watch=false,target,joining=false){
  mode('battle');$('hud').hidden=true
  const token=++generation
  ui('<h2>SKY BATTLE</h2><p>Al mejor de tres · 30 s por ronda</p>'+
- '<input id="nick" aria-label="Alias" placeholder="Tu alias" maxlength="12" autocomplete="off">'+
+ '<input id="nick" readonly aria-label="Nombre del perfil" placeholder="Tu alias" maxlength="12" autocomplete="off">'+
  '<div class="pair"><button id="normalBattle">Clásico</button><button id="chaosBattle">⚡ Chaos</button></div><small id="chaosTip" hidden>Los rebotes lanzan ataques automáticos. Devuelve la pelota tras un impacto para ganar +3. Tres perfectos devuelven el ataque.</small>'+
  '<button id="create" class="primary">CREAR SALA</button>'+
  '<input id="room" aria-label="Código de sala" maxlength="8" placeholder="Código de sala" autocapitalize="characters" autocomplete="off">'+
  '<div class="pair"><button id="join">UNIRME</button><button id="watch">VER PARTIDA</button></div>'+
- '<small id="warn"></small><small>Los invitados ven el juego y las reacciones. Al competir, tu alias y tus victorias serán públicos.</small>'+
+ '<small id="warn"></small><small>Edita tu nombre en Perfil. Tu alias y tus victorias serán públicos.</small>'+
  '<div class="pair"><button id="records">VICTORIAS</button><button id="history">HISTORIAL</button></div><button id="back">MENÚ</button>')
  function variant(on){
   chaos=on
@@ -80,7 +80,7 @@ function lobby(code='',watch=false,target,joining=false){
  $('room').value=slug(code)
  $('room').oninput=e=>e.target.value=slug(e.target.value)
  async function enter(op){
-  const nick=$('nick').value.trim(),code=$('room').value
+  const nick=alias,code=$('room').value
   if(op!=='watch'&&!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(nick)){
    $('warn').textContent='Escribe un alias de 2 a 12 letras, números, _ o -';return
   }
@@ -88,9 +88,14 @@ function lobby(code='',watch=false,target,joining=false){
   overlay.querySelectorAll('button:not(#back)').forEach(b=>b.disabled=true)
   $('warn').textContent='Conectando…'
   try{
-   const data=await request({op,code,chaosVersion:1,chaos,alias:nick,hero:profile.skin,target:op==='create'?target:undefined})
+   if(op!=='watch'){
+    const owner=await request({op:'profile',device:installId})
+    if(owner.name&&owner.name!==alias)useName(owner.name)
+    if(!owner.name)await socialCall('rename',{alias})
+   }
+   const data=await request({op,code,chaosVersion:1,chaos,alias,hero:profile.skin,target:op==='create'?target:undefined})
    if(token!==generation)return
-   if(op!=='watch'){const changed=alias!==nick;alias=nick;if(changed||!get('skySocial',false))syncPilot();try{localStorage.skyAlias=nick}catch{};window.dispatchEvent(new Event('sky-save'))}
+   if(op!=='watch')window.dispatchEvent(new Event('sky-save'))
    const c=client={code:data.code||code,watch:op==='watch',s:null,offset:0,round:'',ready:false,emoji:null,miss:0,input:.5,keys:{},remote:[],raw:''}
    view=''
    if(op!=='create')accept(c,data,0)

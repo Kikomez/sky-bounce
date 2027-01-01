@@ -12,7 +12,13 @@ async function syncPilot(){
    await socialCall('rename')
    if(alias===sent&&profile.country===region)put('skyRename',false)
   }while(get('skyRename',false))
- }catch{}finally{nameSync=false}
+ }catch(e){
+  if(e.message==='409'){
+   put('skyRename',false)
+   syncAlert('Nombre ocupado. Elige otro en Perfil.')
+   inspectProfile().catch(()=>{})
+  }
+ }finally{nameSync=false}
 }
 const pilotLabel=r=>flag(r.country||'')+' '+r.name
 const tagText=tag=>tag.match(/.{4}/g).join('-')
@@ -24,7 +30,7 @@ async function openFriends(){
  $('backClub').onclick=()=>club('social')
  hub.scrollTop=0
  const box=$('friends')
- if(!publishedGame){box.textContent='Abre Sky Bounce en GitHub Pages para jugar con amigos.';return}
+ if(!publishedGame){box.textContent='Abre Sky Bounce en sky-bounce.pages.dev para jugar con amigos.';return}
  try{
   const data=await socialCall('friends')
   if(!box.isConnected||view!==friendView)return

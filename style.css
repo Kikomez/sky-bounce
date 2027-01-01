@@ -261,3 +261,15 @@ header button{height:var(--control);font-size:min(6vw,4dvh,29px)}
  #panel.summary h2{font-size:6dvh;margin:0}
  .summary footer{gap:4px}
 }
+
+/* Perfil e historial privado */
+#syncAlert{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:220;pointer-events:none;background:#171043f5;border:2px solid #6beede;border-radius:12px;padding:12px;color:#c3fff9;font:600 15px/1.35 system-ui;text-align:center;width:min(92vw,410px);box-shadow:0 6px 25px #07022999}
+#deviceList{max-height:34dvh;overflow-y:auto;touch-action:pan-y;color:#86f9ff;font:600 15px/1.4 system-ui}
+#deviceList p{padding:9px 5px;border-bottom:1px solid #514779}
+#suggestions,.profileLinks{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+#suggestions:empty{display:none}
+#suggestions button,.profileLinks button,#showCode,#copyCode{font-size:.77em;min-height:44px}
+#suggestions button{color:#a7fff5}
+.privateNote{display:block;color:#cbc4ff;font:15px/1.35 system-ui}
+#rows.games li small{grid-column:1/-1;color:#b9b6ee;font:500 13px/1.4 system-ui;margin:3px 0;text-align:left;overflow-wrap:anywhere}
+#recovery[hidden]{display:none!important}

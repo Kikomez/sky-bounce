@@ -178,10 +178,73 @@ if(!alias)alias='Sky'+randomId().slice(0,6).toUpperCase()
 try{localStorage.skyKey=playerKey;localStorage.skyAlias=alias}catch{}
 function publicName(){
  $('publicName').textContent=alias+' ✎'
- $('identity').querySelector('span').textContent=/^Sky[A-F0-9]{6}$/.test(alias)?'Elige tu nombre':'Editar nombre'
+ $('identity').querySelector('span').textContent=/^Sky[A-F0-9]{6,9}$/.test(alias)?'Elige tu nombre':'Editar nombre'
  $('identity').hidden=state!=='menu'
 }
 publicName()
+const installId=(()=>{
+ try{
+  if(!/^[a-f0-9]{32}$/.test(localStorage.skyInstall||''))localStorage.skyInstall=randomId().slice(0,32)
+  return localStorage.skyInstall
+ }catch{return randomId().slice(0,32)}
+})()
+let alertTimer,deviceLabel=''
+function syncAlert(text){
+ let el=$('syncAlert')
+ if(!el){
+  el=document.createElement('aside');el.id='syncAlert';el.setAttribute('role','status')
+  document.body.append(el)
+ }
+ el.textContent=text;el.hidden=false
+ clearTimeout(alertTimer);alertTimer=setTimeout(()=>el.hidden=true,6500)
+}
+function useName(name){
+ alias=name
+ try{localStorage.skyAlias=name}catch{}
+ publicName()
+}
+async function inspectProfile(show=false){
+ if(!publishedGame)return
+ const before=alias
+ const data=await socialRequest({op:'profile',device:installId})
+ if(data.name&&before===alias&&alias!==data.name&&!get('skyRename',false)){
+  useName(data.name)
+  syncAlert('Nombre de tu perfil · '+alias)
+  if($('alias')?.value===before)$('alias').value=alias
+ }
+ deviceLabel=data.devices.find(d=>d.current)?.label||''
+ const others=data.devices.filter(d=>!d.current)
+ const seen=get('skySeenDevices',[])
+ if(!show&&others.some(d=>!seen.includes(d.label))){
+  syncAlert('Otra instalación de tu perfil · Consulta Perfil → Dispositivos')
+  put('skySeenDevices',others.map(d=>d.label))
+ }
+ if(show){
+  put('skySeenDevices',others.map(d=>d.label))
+  const list=$('deviceList')
+  if(!list)return
+  list.replaceChildren()
+  for(const d of data.devices){
+   const el=document.createElement('p')
+   el.textContent=(d.current?'Este navegador':'Otro navegador')+' · '+d.label.toUpperCase()+' · '+new Date(d.seen).toLocaleString('es')
+   list.append(el)
+  }
+  if(!data.devices.length)list.textContent='Verás la actividad tras guardar un nombre o publicar una partida.'
+ }
+}
+let lastDeviceCheck=0
+function checkDevices(){
+ if(document.hidden||Date.now()-lastDeviceCheck<300000)return
+ lastDeviceCheck=Date.now()
+ inspectProfile().catch(()=>{lastDeviceCheck=0})
+}
+window.addEventListener('sky-loaded',checkDevices)
+document.addEventListener('visibilitychange',checkDevices)
+window.addEventListener('storage',e=>{
+ if(e.key==='skyKey'&&e.newValue!==playerKey)location.reload()
+ if(e.key==='skyAlias'&&e.newValue&&localStorage.skyKey===playerKey)useName(e.newValue)
+})
+
 async function requestScore(payload,period='all',mode=selected,before=null){
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),8000)
@@ -264,12 +327,19 @@ function ranks(period='all'){
  function append(list){
   for(const [i,s] of list.entries()){
    const li=document.createElement('li')
-   const date=new Date(s.published)
+   const date=new Date(s.played??s.published)
    const cells=games?[date.toLocaleDateString('es'),date.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})]:['#'+(i+1),icons[s.avatar||0]+flag(s.country)+' '+s.alias]
    for(const value of [...cells,s.points+' pts']){
     const span=document.createElement('span');span.textContent=value;li.append(span)
    }
    if(!games)decorateRow(li,s)
+   else{
+    const meta=document.createElement('small')
+    const sent=new Date(s.published)
+    const label=s.device?(s.device===deviceLabel?'Aquí ':'Inst. ')+s.device.toUpperCase():''
+    meta.textContent=[!s.played?'Fecha de publicación · partida sin fecha':s.delayed?'Sincronizada '+sent.toLocaleString('es',{dateStyle:'short',timeStyle:'medium'}):'Jugada',label].filter(Boolean).join(' · ')
+    li.append(meta)
+   }
    rows.append(li)
   }
  }
@@ -297,7 +367,7 @@ function ranks(period='all'){
     if(games){
      note.textContent='Sin conexión · Guardadas en este navegador'
      const recent=get(cacheKey,[])
-     append(recent.length?recent:scores.map(s=>({published:s.date,points:s.points})).sort((a,b)=>b.published-a.published))
+     append(recent.length?recent:scores.map(s=>({published:s.date,played:s.date,points:s.points})).sort((a,b)=>b.published-a.published))
      if(!rows.children.length)rows.textContent='No hay partidas guardadas.'
     }else rows.textContent='No se pudo cargar el ranking.'
    }
@@ -308,21 +378,61 @@ function ranks(period='all'){
  loadPage()
 }
 $('identity').onclick=()=>{
- modal('PERFIL','<p>Tu historial es privado. En el ranking se muestran tus mejores marcas con tu alias, avatar y bandera. Los movimientos se usan para validar el resultado.</p><label>Alias público<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><select id="country" aria-label="Bandera"></select><small id="status" role="status">El alias y la bandera se actualizan también en tus récords al conectar.</small>',[['GUARDAR',()=>{}],['VOLVER',home]])
- const input=$('alias'),status=$('status'),button=panel.querySelector('footer button')
+ modal('PERFIL','<label>Nombre público único<input id="alias" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><small id="status" role="status">Tu nombre anterior se reserva 30 días para ti.</small><aside id="suggestions"></aside><select id="country" aria-label="Bandera"></select><aside class="profileLinks"><button id="devices">Dispositivos</button><button id="secure">Copia cifrada</button></aside><small class="privateNote">Nombre, bandera, avatar y récords son públicos. Solo tú ves tu historial.</small>',[['GUARDAR',()=>{}],['VOLVER',home]])
+ const input=$('alias'),status=$('status'),button=panel.querySelector('footer button'),suggestions=$('suggestions')
+ $('secure').onclick=cloudPanel
+ $('devices').onclick=()=>{
+  modal('DISPOSITIVOS','<small>Últimos accesos y envíos de este perfil desde la versión 5.3. Cada navegador o app tiene un código aleatorio distinto, incluso en el mismo móvil.</small><aside id="deviceList">Consultando…</aside><small>Si no reconoces una instalación, comprueba tus copias y mantén en privado el código de recuperación.</small>',[['VOLVER',()=>$('identity').click()]])
+  inspectProfile(true).catch(()=>{if($('deviceList'))$('deviceList').textContent='Sin conexión. Vuelve a intentarlo.'})
+ }
  input.value=alias
  input.onfocus=()=>input.select()
- const region=new Intl.DisplayNames(['es'],{type:'region'});for(let c of ['',...'ES MX AR US CO CL PE VE EC UY BO PY CR PA GT CU HN NI DO SV PR BR PT FR IT DE GB CA AU JP IN CN MA CH BE NL SE PL TR IE'.split(' ')])$('country').add(new Option(c?flag(c)+' '+region.of(c):'Sin bandera',c));$('country').value=profile.country
- if(/^Sky[A-F0-9]{6}$/.test(alias)){input.focus();input.select()}
- input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}}
- button.onclick=()=>{
-  const name=input.value.trim()
-  if(!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(name)){
-   status.textContent='Usa de 2 a 12 letras, números, _ o -';input.focus();return
+ const region=new Intl.DisplayNames(['es'],{type:'region'})
+ for(const c of ['',...'ES MX AR US CO CL PE VE EC UY BO PY CR PA GT CU HN NI DO SV PR BR IT FR DE GB CA AU JP IN CN MA CH BE NL SE PL TR IE'.split(' ')])$('country').add(new Option(c?flag(c)+' '+region.of(c):'Sin bandera',c))
+ if(profile.country&&!Array.from($('country').options).some(o=>o.value===profile.country))$('country').add(new Option(profile.country,profile.country))
+ $('country').value=profile.country
+ if(/^Sky[A-F0-9]{6,9}$/.test(alias)){input.focus();input.select()}
+ const valid=n=>/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(n)
+ let timer,revision=0
+ function taken(name){
+  status.textContent='Nombre ocupado o reservado. Prueba otra opción.'
+  suggestions.replaceChildren()
+  for(let i=0;i<2;i++){
+   const el=document.createElement('button')
+   el.textContent=name.slice(0,9)+(100+Math.floor(Math.random()*900))
+   el.onclick=()=>{input.value=el.textContent;input.oninput()}
+   suggestions.append(el)
   }
-  alias=name;profile.country=$('country').value
-  try{localStorage.skyAlias=name}catch{}
-  save();syncPilot();panel.close();home()
+ }
+ input.oninput=()=>{
+  const name=input.value.trim(),rev=++revision
+  clearTimeout(timer);suggestions.replaceChildren()
+  if(!valid(name)){status.textContent='Usa de 2 a 12 letras, números, _ o -';return}
+  status.textContent='Comprobando…'
+  timer=setTimeout(async()=>{
+   try{
+    const {available}=await socialRequest({op:'available',alias:name})
+    if(rev!==revision||!input.isConnected)return
+    if(available)status.textContent='✓ Disponible · Se reserva al guardar'
+    else taken(name)
+   }catch{if(rev===revision)status.textContent='Conéctate para comprobar el nombre.'}
+  },350)
+ }
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}}
+ button.onclick=async()=>{
+  const name=input.value.trim(),country=$('country').value
+  if(!valid(name)){status.textContent='Usa de 2 a 12 letras, números, _ o -';input.focus();return}
+  revision++;clearTimeout(timer);suggestions.replaceChildren()
+  status.textContent='Guardando…';button.disabled=input.disabled=true
+  try{
+   if(publishedGame)await socialRequest({op:'rename',alias:name,country,hero:profile.skin,invisible:get('skyInvisible',false),device:installId})
+   useName(name);profile.country=country;put('skyRename',false);save()
+   if(input.isConnected&&panel.open){panel.close();home()}
+   inspectProfile().catch(()=>{})
+  }catch(e){
+   if(e.message==='409')taken(name)
+   else status.textContent='No se pudo confirmar. Comprueba tu conexión y vuelve a guardar.'
+  }finally{button.disabled=input.disabled=false}
  }
 }
 // Store each replay separately so a retry never overwrites a newer run or another tab.
@@ -333,7 +443,7 @@ function restorePending(){
   for(const key of Object.keys(localStorage)){
    if(!key.startsWith(prefix)||pending.has(key))continue
    const item=get(key,null)
-   if(item?.payload?.key===playerKey&&Number.isInteger(item.mode))pending.set(key,item)
+   if(item?.payload?.key===playerKey&&Number.isInteger(item.mode))pending.set(key,{...item,recovered:true})
   }
  }catch{}
 }
@@ -344,14 +454,19 @@ function updateNotice(key,message){
 async function flush(){
  if(!publishedGame||sending)return
  sending=true
+ let restored=0
  clearTimeout(retry)
  try{
   for(const [key,item] of pending){
    try{
-    const {best}=await requestScore(item.payload,'all',item.mode)
+    const recovered=item.recovered||item.payload.queued
+    const {best,alias:stored}=await requestScore({...item.payload,queued:!!recovered},'all',item.mode)
+    if(recovered)restored++
+    if(stored&&alias===item.payload.alias&&stored!==alias){useName(stored);syncAlert('Nombre actualizado · '+stored)}
     updateNotice(key,!best.points?'✓ Guardada en Mis partidas':'✓ Guardada · Tu mejor marca '+best.points+' pts · #'+best.pos+(best.rival?' · A '+(best.rival-best.points+1)+' del siguiente':''))
    }catch(error){
     if(error.message!=='400'){
+     item.recovered=true
      updateNotice(key,'Pendiente · Reintento automático')
      retry=setTimeout(flush,15000)
      break
@@ -362,12 +477,15 @@ async function flush(){
    if(panel.open&&item.mode===selected&&document.querySelector('#rows.games'))ranks('games')
    try{localStorage.removeItem(key)}catch{}
   }
- }finally{sending=false}
+ }finally{
+  sending=false
+  if(restored)syncAlert(restored===1?'Se sincronizó 1 partida pendiente':'Se sincronizaron '+restored+' partidas pendientes')
+ }
 }
 function publishRun(r){
  if(!publishedGame)return
  const runId=randomId().slice(0,32),key=prefix+runId
- const item={mode:r.mode,payload:{rules:r.rules,runId,key:playerKey,alias,points:r.points,seed:r.seed,inputs:r.inputs,country:profile.country,avatar:profile.skin}}
+ const item={mode:r.mode,payload:{playedAt:Date.now(),device:installId,queued:!navigator.onLine||pending.size>0,rules:r.rules,runId,key:playerKey,alias,points:r.points,seed:r.seed,inputs:r.inputs,country:profile.country,avatar:profile.skin}}
  const notice=$('published')
  notice.dataset.key=key
  notice.textContent=alias+' · '+(pending.size||!navigator.onLine?'Pendiente de conexión':'Guardando…')

@@ -51,21 +51,23 @@ El juego guarda en el navegador los cinco mejores resultados por modo, el nivel,
 
 ## Clasificación
 
-Cada partida individual terminada en GitHub Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Social → Perfil para editar tu alias y bandera. Al conectar, los cambios también se reflejan en las clasificaciones anteriores de esta identidad sin alterar puntos ni fechas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
+Cada partida individual terminada en Cloudflare Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Social → Perfil para editar tu alias y bandera. Al conectar, los cambios también se reflejan en las clasificaciones anteriores de esta identidad sin alterar puntos ni fechas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
 
-Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio, puntuación, semilla y movimientos de la plataforma. El servidor reproduce la partida y descarta los movimientos después de validar. No impide bots ni garantiza una identidad única. Conserva una huella del identificador y el mejor resultado por modo y período, con fecha, avatar, bandera y alias públicos. El primer jugador en alcanzar la marca gana el desempate. Las semanas comienzan el lunes UTC. El histórico clásico incluye las marcas anteriores. Los alias pueden repetirse. Al borrar los datos del navegador se pierde la identidad local.
+Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio, puntuación, semilla y movimientos de la plataforma. El servidor reproduce la partida y descarta los movimientos después de validar. No impide bots ni garantiza una identidad única. Conserva una huella del identificador y el mejor resultado por modo y período, con fecha, avatar, bandera y alias públicos. El primer jugador en alcanzar la marca gana el desempate. Las semanas comienzan el lunes UTC. El histórico clásico incluye las marcas anteriores. Los nombres son únicos sin distinguir mayúsculas. Se comprueba su disponibilidad al editar y se reservan durante 30 días tras cambiarlos. Al borrar los datos del navegador se pierde la identidad local.
+
+Desde la versión 5.3, el historial privado distingue la hora de finalización indicada por el dispositivo y la publicación. Se muestran las fechas en hora local y se calculan los periodos en UTC. Los envíos antiguos sin fecha de juego solo puntúan en el histórico, con la excepción del reto diario que conserva su semilla. Los resultados anteriores no se recalculan.
+
+Perfil → Dispositivos muestra los últimos accesos y envíos con un identificador aleatorio por instalación. Safari y la app instalada pueden aparecer por separado. El código de copia cifrada permite recuperar el perfil. No lo compartas.
 
 ## Desarrollo
 
-Sirve la raíz con `python3 -m http.server 8000`. La publicación de marcas solo se habilita desde el dominio autorizado de GitHub Pages. Las pruebas se ejecutan con `cd backend && npm test` y también en GitHub con cada cambio. `physics.js` y el principio de `backend/worker/index.js` deben ser idénticos. Antes de publicar una nueva versión ejecuta `node release.mjs X.Y.Z` desde la raíz y confirma los cambios en index.html, version.json y sw.js. En Ayuda se muestra la versión instalada y la hora local de compilación. Si una copia antigua no se actualiza, abre [Buscar actualizaciones](https://kikomez.github.io/sky-bounce/actualizar.html) sin borrar los datos del navegador. La instalación como aplicación y el uso sin conexión requieren una carga completa en HTTPS o localhost.
-
-El Worker público de Sites utiliza D1. Las migraciones en backend/drizzle se aplican en orden. Su despliegue es independiente de Pages. La primera parte de backend/worker/index.js debe coincidir con physics.js. Ejecuta `cd backend && node test.mjs && node battle-test.mjs && node chaos-test.mjs && node duo-test.mjs` con Node 24. Las partidas tienen un máximo de 30 minutos para acotar la validación.
+Compila con `node cloudflare/pages.mjs` y sirve la salida con `python3 -m http.server 8000 --directory cloudflare/build/pages`. Para las pruebas ejecuta `cd backend && npm test`. La física del servidor y del navegador debe coincidir. Prepara cada nueva versión con `node release.mjs X.Y.Z` desde la raíz. En Ayuda se muestra la versión instalada y la hora local de compilación. Para renovar la caché abre [Buscar actualizaciones](https://sky-bounce.pages.dev/actualizar) sin borrar los datos del navegador.
 
 Fuente Jersey 10 distribuida con FONT-LICENSE.txt.
 
 ## Sky Battle · versión 3.0
 
-Elige Sky Battle, escribe un alias y crea una sala. Comparte el código de siete caracteres o usa uno de los dos enlaces de WhatsApp, uno para competir y otro para mirar. Para jugar se necesitan dos navegadores con identidades distintas. Los espectadores entran con Ver partida. Cuando ambos jugadores pulsan Listo empieza la cuenta atrás.
+Elige tu nombre en Perfil y crea una sala en Sky Battle. Comparte el código de siete caracteres o usa uno de los dos enlaces de WhatsApp, uno para competir y otro para mirar. Para jugar se necesitan dos navegadores con identidades distintas. Los espectadores entran con Ver partida. Cuando ambos jugadores pulsan Listo empieza la cuenta atrás.
 
 Cada ronda dura 30 segundos. Gana quien consiga más puntos. En caso de empate se comparan los golpes perfectos y, si coinciden, se repite la ronda. Gana la serie quien consiga dos victorias. Para la revancha deben aceptar los dos. El reloj sigue corriendo si se cambia de pestaña. Durante la partida pulsa dos veces la cruz para salir. Salir de una serie empezada cuenta como derrota y da la victoria al rival. También pierde quien pase más de 20 segundos sin conexión mientras el rival sigue conectado. Si faltan los dos, la serie se cierra sin ganador. Salir antes de la primera ronda o al terminar la serie no cambia el resultado.
 
@@ -73,7 +75,7 @@ La plataforma se mueve con el dedo, el ratón, las flechas o A y D. La conexión
 
 Cualquiera con el código puede ver los alias, los movimientos y los resultados de la sala. El juego no captura pantalla, audio ni cámara. La sala caduca tras 15 minutos sin actividad de los jugadores y se limpia al crear nuevas salas. Las series terminadas guardan los alias, el resultado, la fecha y las huellas de los identificadores. El historial muestra las diez últimas series propias y el ranking muestra los diez jugadores con más victorias. La identidad depende del almacenamiento del navegador. La verificación de movimientos no impide la automatización ni el acuerdo entre jugadores.
 
-Las funciones en línea requieren conexión desde GitHub Pages. Para ejecutar las pruebas de las salas con SQLite en memoria usa `cd backend && node battle-test.mjs`.
+Las funciones en línea requieren conexión desde Cloudflare Pages. Para ejecutar las pruebas de las salas con SQLite en memoria usa `cd backend && node battle-test.mjs`.
 
 ## Banda sonora · versión 3.1
 

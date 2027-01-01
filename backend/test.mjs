@@ -9,7 +9,8 @@ db.exec(readFileSync('drizzle/0003_partidas.sql','utf8'))
 db.exec(readFileSync('drizzle/0004_history.sql','utf8'))
 db.exec(readFileSync('drizzle/0006_friends.sql','utf8'))
 db.exec(readFileSync('drizzle/0007_style.sql','utf8'))
-const env={DB:{batch:stmts=>stmts.map(s=>s.run()),prepare(q){const stmt=db.prepare(q);return {bind(...v){return {all:()=>({results:stmt.all(...v)}),first:()=>stmt.get(...v),run:()=>stmt.run(...v)}}}}}}
+import {memoryDB} from './memory-db.mjs'
+const env={SKY_PHASE:'live',DB:memoryDB(db)}
 const call=(mode,data,period='all')=>worker.fetch(new Request('https://test/scores?mode='+mode+'&period='+period,data?{method:'POST',headers:{Origin:'https://kikomez.github.io','Content-Type':'application/json'},body:JSON.stringify(data)}:{}),env)
 db.exec("INSERT INTO scores VALUES('legacy','Legacy',99,1)")
 const {createRun,advance,dayOf}=Function(readFileSync('../physics.js','utf8')+';return {createRun,advance,dayOf}')()
@@ -20,7 +21,7 @@ for(let mode=0;mode<7;mode++){
   const n=Math.round(255*(r.tick<720?(r.balls[0]?.x??.5):0))
   tape+=String.fromCharCode(n);advance(r,n)
  }
- const mark={rules:r.rules,runId:crypto.randomUUID(),alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:19,inputs:btoa(tape)}
+ const mark={playedAt:Date.now(),rules:r.rules,runId:crypto.randomUUID(),alias:'Ana',key:'a'.repeat(64),points:r.points,seed,country:'ES',avatar:19,inputs:btoa(tape)}
  console.log(mode,r.tick,r.points,r.maxCombo)
  assert.equal((await call(mode,{...mark,avatar:20})).status,400)
  if(mode===1)assert.equal(r.tick,3600)

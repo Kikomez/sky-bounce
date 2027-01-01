@@ -460,7 +460,7 @@ async function community({stmt,id,data,hero,now,json,validName}){
  const player=await playerId(data.key)
  const available=data.invisible?-1:data.busy?0:1
  // Only explicit edits replace an existing alias, never a delayed score or heartbeat.
- const edit=op==='rename'?',name=excluded.name,country=excluded.country':''
+ const edit=op==='rename'?',name=coalesce((SELECT alias FROM sky_names WHERE player=excluded.player),excluded.name),country=excluded.country':''
  await stmt('INSERT INTO pilots VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET seen=excluded.seen,available=excluded.available,hero=excluded.hero'+edit,id,player,tag,alias,country,hero,now,available).run()
  if(op==='rename')return json({tag})
  if(op==='pulse'){
@@ -518,6 +518,73 @@ async function community({stmt,id,data,hero,now,json,validName}){
  }else return json({},403)
  return json({ok:true})
 }
+// Additive, transactional migration. Do not copy private keys into the registry.
+const ready53=new WeakMap()
+async function setup53(db){
+ if(ready53.has(db))return ready53.get(db)
+ const work=(async()=>{
+  if(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sky_names'").bind().first())return
+  // Prefer an explicit profile. Otherwise use the latest known score alias.
+  // Reserve contested names for the earliest recorded player, never merge players.
+  const {results}=await db.prepare(`WITH candidates AS (
+   SELECT player,name AS alias,seen AS stamp,1 AS priority FROM pilots
+   UNION ALL SELECT player,alias,achieved,0 FROM boards
+   UNION ALL SELECT player,alias,achieved,0 FROM scores
+   UNION ALL SELECT player,alias,published,0 FROM partidas
+  ), choices AS (SELECT player,alias,min(stamp) OVER(PARTITION BY player) AS first_seen,
+   row_number() OVER(PARTITION BY player ORDER BY priority DESC,stamp DESC,alias) AS pos FROM candidates)
+   SELECT player,alias FROM choices WHERE pos=1 ORDER BY first_seen,player`).bind().all()
+  const used=new Set(results.map(r=>r.alias.toLowerCase())),claimed=new Set()
+  const seed=results.map(({player,alias})=>{
+   const original=alias
+   if(claimed.has(alias.toLowerCase())){
+    do{alias=randomAlias()}while(used.has(alias.toLowerCase()))
+    used.add(alias.toLowerCase())
+   }
+   claimed.add(alias.toLowerCase())
+   return [player,alias,alias.toLowerCase(),original]
+  })
+  const queries=[
+   'CREATE TABLE IF NOT EXISTS sky_names(player TEXT PRIMARY KEY, alias TEXT NOT NULL, folded TEXT UNIQUE NOT NULL, original TEXT)',
+   'CREATE TABLE IF NOT EXISTS sky_holds(folded TEXT PRIMARY KEY, player TEXT NOT NULL, until_ms INTEGER NOT NULL)',
+   'CREATE TABLE IF NOT EXISTS sky_devices(player TEXT NOT NULL, device TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY(player,device))',
+   'CREATE TABLE IF NOT EXISTS sky_times(player TEXT NOT NULL, run_id TEXT NOT NULL, played INTEGER, device TEXT, delayed INTEGER NOT NULL, PRIMARY KEY(player,run_id))'
+  ].map(q=>db.prepare(q))
+  if(seed.length)queries.push(db.prepare(`INSERT OR IGNORE INTO sky_names
+   SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]') FROM json_each(?)`).bind(JSON.stringify(seed)))
+  // Only legacy collisions need a provisional display name in the friends list.
+  if(seed.some(([,name,,old])=>name!==old))queries.push(db.prepare(`UPDATE pilots SET name=(SELECT alias FROM sky_names WHERE player=pilots.player)
+   WHERE EXISTS(SELECT 1 FROM sky_names WHERE player=pilots.player AND original=pilots.name AND original<>alias)`))
+  await db.batch(queries)
+ })()
+ ready53.set(db,work)
+ try{await work}catch(e){ready53.delete(db);throw e}
+}
+function randomAlias(){return 'Sky'+crypto.randomUUID().replaceAll('-','').slice(0,9).toUpperCase()}
+const ownName=(db,player)=>db.prepare('SELECT alias FROM sky_names WHERE player=?').bind(player).first()
+const freeSQL='NOT EXISTS(SELECT 1 FROM sky_names WHERE folded=? AND player<>?) AND NOT EXISTS(SELECT 1 FROM sky_holds WHERE folded=? AND player<>? AND until_ms>?)'
+const freeArgs=(alias,player)=>[alias.toLowerCase(),player,alias.toLowerCase(),player,Date.now()]
+async function nameFor(db,player,alias,rename=false){
+ const current=await ownName(db,player)
+ if(current&&(!rename||current.alias===alias))return current.alias
+ const q=(sql,...args)=>db.prepare(sql).bind(...args)
+ const folded=alias.toLowerCase(),guard=freeArgs(alias,player)
+ const writes=[]
+ if(rename)writes.push(q(`INSERT OR REPLACE INTO sky_holds SELECT folded,player,? FROM sky_names WHERE player=? AND folded<>? AND ${freeSQL}`,Date.now()+30*86400000,player,folded,...guard))
+ writes.push(q(`INSERT INTO sky_names(player,alias,folded) SELECT ?,?,? WHERE ${freeSQL} ON CONFLICT(player) DO ${rename?'UPDATE SET alias=excluded.alias,folded=excluded.folded':'NOTHING'}`,player,alias,folded,...guard))
+ if(rename)writes.push(q('UPDATE pilots SET name=? WHERE player=? AND EXISTS(SELECT 1 FROM sky_names WHERE player=? AND alias=?)',alias,player,player,alias))
+ await db.batch(writes)
+ const stored=await ownName(db,player)
+ if(rename)return stored?.alias===alias?alias:null
+ // Old clients and offline scores must not lose a validated replay due to a name conflict.
+ if(!stored)return nameFor(db,player,randomAlias())
+ return stored.alias
+}
+async function deviceFor(player,device){
+ return typeof device==='string'&&/^[a-f0-9]{32}$/.test(device)?playerId('device:'+player+':'+device):null
+}
+const seenDevice=(db,player,device,now)=>db.prepare('INSERT INTO sky_devices VALUES(?,?,?) ON CONFLICT(player,device) DO UPDATE SET seen=max(seen,excluded.seen)').bind(player,device,now)
+
 async function battle(req,db,json){
  if(req.method!=='POST'||req.headers.get('Origin')!==origin)return json({},403)
  if(!req.headers.get('Content-Type')?.startsWith('application/json')||Number(req.headers.get('Content-Length'))>5000)return json({},400)
@@ -525,7 +592,8 @@ async function battle(req,db,json){
  if(!data||typeof data.key!=='string'||!/^[a-f0-9]{64}$/.test(data.key))return json({},400)
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('battle:'+data.key))
  const id=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
- const {op,alias,code}=data
+ const {op,code}=data
+ let {alias}=data
  const hero=Number.isInteger(data.hero)&&data.hero>=0&&data.hero<20?data.hero:0
  const stmt=(sql,...args)=>db.prepare(sql).bind(...args)
  if(op==='style'){
@@ -543,6 +611,32 @@ async function battle(req,db,json){
  }
  const validName=typeof alias==='string'&&/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)
  const now=Date.now()
+ if(op==='profile'||op==='available'){
+  const player=await playerId(data.key)
+  if(op==='available'){
+   if(!validName)return json({},400)
+   const result=await stmt('SELECT '+freeSQL+' AS ok',...freeArgs(alias,player)).first()
+   return json({available:!!result.ok})
+  }
+  const device=await deviceFor(player,data.device)
+  if(!device)return json({},400)
+  const owner=await ownName(db,player)
+  if(!owner)return json({devices:[]})
+  await seenDevice(db,player,device,now).run()
+  const {results}=await stmt('SELECT substr(device,1,6) AS label,device=? AS current,seen FROM sky_devices WHERE player=? ORDER BY seen DESC LIMIT 10',device,player).all()
+  return json({name:owner.alias,devices:results})
+ }
+ if(validName&&['friends','pulse','rename','addFriend','acceptFriend','removeFriend','favorite','decline','rivalry','create','join'].includes(op)){
+  const player=await playerId(data.key)
+  if(op==='rename'&&data.country!==undefined&&(typeof data.country!=='string'||!/^(?:[A-Z]{2})?$/.test(data.country)))return json({},400)
+  const assigned=await nameFor(db,player,alias,op==='rename')
+  if(!assigned)return json({error:'occupied'},409)
+  data.alias=alias=assigned
+  if(op==='rename'){
+   const device=await deviceFor(player,data.device)
+   if(device)await seenDevice(db,player,device,now).run()
+  }
+ }
  if(['friends','pulse','rename','addFriend','acceptFriend','removeFriend','favorite','decline','rivalry'].includes(op))return community({stmt,id,data,hero,now,json,validName})
  if(op==='create'){
   if(!validName)return json({},400)
@@ -670,6 +764,7 @@ export default {async fetch(req,env){
  const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'}
  const json=(data,status=200)=>Response.json(data,{headers,status})
  const db=env.DB,day=dayOf()
+ if(req.method!=='OPTIONS'&&path!=='/backup')await setup53(db)
  if(req.method==='OPTIONS')return new Response(null,{headers,status:204})
  if(path==='/backup')return backup(req,db,json)
  if(path==='/battle')return battle(req,db,json)
@@ -680,7 +775,7 @@ export default {async fetch(req,env){
  const legacy=mode===0&&period==='all'?
  " UNION ALL SELECT player,alias,points,achieved,'' AS country,0 AS avatar FROM scores":''
  const base='WITH entries AS (SELECT player,alias,points,achieved,country,avatar FROM boards WHERE mode=? AND period=?'+legacy+'), unique_best AS (SELECT *,row_number() OVER(PARTITION BY player ORDER BY points DESC,achieved) AS n FROM entries), ranked AS (SELECT *,row_number() OVER(ORDER BY points DESC,achieved,player) AS pos,lag(points) OVER(ORDER BY points DESC,achieved,player) AS rival FROM unique_best WHERE n=1) '
- const top=async()=> (await db.prepare(base+'SELECT coalesce(p.name,r.alias) alias,r.points,coalesce(p.country,r.country) country,r.avatar,coalesce(c.frame,0) frame,coalesce(c.epithet,0) epithet FROM ranked r LEFT JOIN player_style c ON c.player=r.player LEFT JOIN pilots p ON p.player=r.player WHERE points>0 ORDER BY pos LIMIT 10').bind(mode,period).all()).results
+ const top=async()=> (await db.prepare(base+'SELECT coalesce(n.alias,p.name,r.alias) alias,r.points,coalesce(p.country,r.country) country,r.avatar,coalesce(c.frame,0) frame,coalesce(c.epithet,0) epithet FROM ranked r LEFT JOIN sky_names n ON n.player=r.player LEFT JOIN player_style c ON c.player=r.player LEFT JOIN pilots p ON p.player=r.player WHERE points>0 ORDER BY pos LIMIT 10').bind(mode,period).all()).results
  if(path==='/'&&req.method==='GET'){
   const rows=await top()
   return new Response(page+'<p>'+modes[mode]+' · <a href="?mode='+mode+'&period=today">Hoy</a> <a href="?mode='+mode+'&period=week">Semana</a> <a href="?mode='+mode+'">Histórico</a></p>'+(rows.length?'<ol>'+rows.map(s=>'<li>'+s.alias+'<strong>'+s.points+' pts</strong></li>').join('')+'</ol>':'<p>¡Consigue el primer puesto!</p>')+'<a href="'+origin+'/sky-bounce/">JUGAR</a>',{headers:{'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"}})
@@ -693,13 +788,13 @@ export default {async fetch(req,env){
   if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))return json({},403)
   const cursor=Number(url.searchParams.get('before')||Number.MAX_SAFE_INTEGER)
   if(!Number.isSafeInteger(cursor)||cursor<1)return json({},400)
-  const {results}=await db.prepare('SELECT id,points,published FROM partidas WHERE player=? AND mode=? AND id<? ORDER BY id DESC LIMIT 11').bind(await playerId(key),mode,cursor).all()
+  const {results}=await db.prepare('SELECT p.id,p.points,p.published,t.played,t.delayed,substr(t.device,1,6) AS device FROM partidas p LEFT JOIN sky_times t ON p.player=t.player AND p.run_id=t.run_id WHERE p.player=? AND p.mode=? AND p.id<? ORDER BY p.id DESC LIMIT 11').bind(await playerId(key),mode,cursor).all()
   return json({rows:results.slice(0,10),next:results.length>10?results[9].id:null})
  }
  if(req.method==='GET')return json({rows:await top()})
  if(req.method!=='POST'||req.headers.get('Origin')!==origin)return json({},403)
  if(!req.headers.get('Content-Type')?.startsWith('application/json')||Number(req.headers.get('Content-Length'))>150000)return json({},400)
- const {rules,alias,points,key,seed,inputs,country,avatar,runId=crypto.randomUUID()}=await req.json().catch(()=>null)||{}
+ const {rules,alias,points,key,seed,inputs,country,avatar,playedAt,device,queued,runId=crypto.randomUUID()}=await req.json().catch(()=>null)||{}
  if(typeof runId!=='string'||!/^[0-9a-f-]{32,36}$/.test(runId)||typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||
  typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)||typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
  !Number.isInteger(avatar)||avatar<0||avatar>19||!Number.isInteger(seed)||seed<0||seed>4294967295||
@@ -715,12 +810,18 @@ export default {async fetch(req,env){
  const player=await playerId(key)
  const now=Date.now()
  // One transaction keeps retries from adding a second result or changing its period.
- const played=mode===5?seed:day
- const writes=['all','d'+played,'w'+week(played)].map(tag=>db.prepare(
+ const assigned=await nameFor(db,player,alias)
+ const installation=await deviceFor(player,device)
+ const finished=Number.isSafeInteger(playedAt)&&playedAt>=Date.UTC(2025,0,1)&&playedAt<=now+120000?Math.min(playedAt,now):null
+ const played=mode===5?seed:finished===null?null:Math.floor(finished/86400000)
+ const periods=played===null?['all']:['all','d'+played,'w'+week(played)]
+ const writes=periods.map(tag=>db.prepare(
   'INSERT INTO boards SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM partidas WHERE player=? AND run_id=?) ON CONFLICT(mode,period,player) DO UPDATE SET alias=excluded.alias,points=excluded.points,achieved=excluded.achieved,country=excluded.country,avatar=excluded.avatar WHERE excluded.points>boards.points'
- ).bind(mode,tag,player,alias,points,now,country,avatar,player,runId))
- writes.push(db.prepare('INSERT OR IGNORE INTO partidas(player,run_id,mode,alias,avatar,country,points,published) VALUES(?,?,?,?,?,?,?,?)').bind(player,runId,mode,alias,avatar,country,points,now))
+ ).bind(mode,tag,player,assigned,points,finished??now,country,avatar,player,runId))
+ writes.push(db.prepare('INSERT OR IGNORE INTO sky_times SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM partidas WHERE player=? AND run_id=?)').bind(player,runId,finished,installation,queued||finished===null||now-finished>60000?1:0,player,runId))
+ if(installation)writes.push(seenDevice(db,player,installation,now))
+ writes.push(db.prepare('INSERT OR IGNORE INTO partidas(player,run_id,mode,alias,avatar,country,points,published) VALUES(?,?,?,?,?,?,?,?)').bind(player,runId,mode,assigned,avatar,country,points,now))
  await db.batch(writes)
  const best=await db.prepare(base+'SELECT points,pos,rival FROM ranked WHERE player=?').bind(mode,period,player).first()
- return json({best})
+ return json({best,alias:assigned})
 }}

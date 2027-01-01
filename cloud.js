@@ -37,7 +37,7 @@ async function cloudRequest(code,op,snapshot){
       (p.mastery!==undefined&&(!p.mastery||typeof p.mastery!=='object'||Array.isArray(p.mastery)||!Object.values(p.mastery).every(valid)))||
       !Object.values(p.evolution).every(n=>valid(n)&&n<=2)||/[<>]/.test(JSON.stringify(p))||
       !Array.isArray(scores)||scores.length!==modes.length||!scores.every(list=>Array.isArray(list)&&list.every(row=>valid(row.points)))||
-      typeof alias!=='string'||typeof playerKey!=='string'||!/^[a-f0-9]{64}$/.test(playerKey))throw Error('invalid')
+      typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||typeof playerKey!=='string'||!/^[a-f0-9]{64}$/.test(playerKey))throw Error('invalid')
   }
   return data
  }finally{clearTimeout(timeout)}
@@ -81,18 +81,25 @@ function scheduleCloud(){
  clearTimeout(cloudTimer);cloudTimer=setTimeout(pushCloud,500)
 }
 function cloudPanel(){
- if(!publishedGame||!crypto.subtle){modal('NUBE','Abre el juego en GitHub Pages para usar la copia cifrada.',[['VOLVER',()=>{}]]);return}
+ if(!publishedGame||!crypto.subtle){modal('NUBE','Abre el juego en sky-bounce.pages.dev para usar la copia cifrada.',[['VOLVER',()=>{}]]);return}
  const linked=!!cloudState.code
  const desc=linked?'Guarda el código en privado. Quien lo tenga puede recuperar tu perfil.':'Guarda tus monedas, compras, récords e identidad en una copia cifrada. Necesitarás el código para recuperarla.'
  const stamp=cloudState.updated?'Última copia · '+new Date(cloudState.updated).toLocaleString('es'):''
  const actions=linked?[[cloudState.conflict?'NUEVO CÓDIGO':'GUARDAR',()=>{}],['RECUPERAR',restoreForm],['VOLVER',()=>{}]]:[['ACTIVAR COPIA',()=>{}],['RECUPERAR',restoreForm],['VOLVER',()=>{}]]
- modal('PROGRESO',desc+(linked?'<textarea id="recovery" readonly aria-label="Código de recuperación"></textarea><button id="copyCode">Copiar código</button>':'')+'<small id="syncStatus" role="status"></small>',actions)
+ modal('PROGRESO',desc+(linked?'<button id="showCode">Mostrar código</button><textarea id="recovery" hidden readonly aria-label="Código de recuperación"></textarea><button id="copyCode">Copiar código</button>':'')+'<small id="syncStatus" role="status"></small>',actions)
  syncMessage(cloudState.conflict?'Hay avances en otro dispositivo. Recupera la copia o guarda esta con un código nuevo.':cloudMessage||stamp)
  if(linked){
-  $('recovery').value=cloudState.code
+  const field=$('recovery'),show=$('showCode')
+  const hide=()=>{field.hidden=true;field.value='';show.textContent='Mostrar código'}
+  show.onclick=()=>{
+   if(!field.hidden)return hide()
+   field.value=cloudState.code;field.hidden=false;show.textContent='Ocultar código'
+   setTimeout(hide,20000)
+  }
+  panel.addEventListener('close',hide,{once:true})
   $('copyCode').onclick=async()=>{
    try{await navigator.clipboard.writeText(cloudState.code);syncMessage('Código copiado. Guárdalo en privado.')}
-   catch{$('recovery').select();syncMessage('Copia el texto seleccionado.')}
+   catch{if(field.hidden)show.click();field.select();syncMessage('Copia el texto seleccionado.')}
   }
  }
  panel.querySelector('footer button').onclick=()=>{
@@ -105,7 +112,7 @@ function cloudPanel(){
  }
 }
 function restoreForm(){
- modal('RECUPERAR','Pega el código privado de la copia.<textarea id="recovery" aria-label="Código de recuperación" autocomplete="off" spellcheck="false"></textarea><small id="syncStatus"></small>',[['COMPROBAR',()=>{}],['VOLVER',cloudPanel]])
+ modal('RECUPERAR','Pega el código privado de la copia.<textarea id="recovery" aria-label="Código de recuperación" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea><small id="syncStatus"></small>',[['COMPROBAR',()=>{}],['VOLVER',cloudPanel]])
  const field=$('recovery')
  panel.querySelector('footer button').onclick=async()=>{
   if(cloudBusy)return syncMessage('Espera a que termine el guardado.')
@@ -117,7 +124,15 @@ function restoreForm(){
    const data=await cloudRequest(code,'read')
    if(!panel.open||!field.isConnected)return
    const info=data.saved
+   field.value=''
+   if(info.playerKey!==playerKey&&(profile.xp||profile.coins||profile.owned?.length)&&(!cloudState.code||cloudState.dirty||cloudState.conflict||!cloudState.updated)){
+    return syncMessage('Es otro jugador. Guarda primero tu perfil actual en una copia cifrada y conserva su código.')
+   }
    modal('¿RESTAURAR?','<b id="owner"></b><p>'+info.profile.coins+' monedas · '+info.profile.xp+' XP</p>Se sustituirá el progreso local por esta copia del '+new Date(data.updated).toLocaleString('es')+'. No se combinarán los avances.',[['RESTAURAR',()=>{
+    if(pending.size||cloudBusy||localStorage.skyKey!==playerKey){
+     modal('ESPERA','Hay cambios pendientes. Vuelve a comprobar la copia.',[['VOLVER',cloudPanel]])
+     return
+    }
     clearTimeout(cloudTimer)
     const entries=[['skyPlayer',JSON.stringify(info.profile)],['skyAlias',info.alias],['skyKey',info.playerKey],
      ...info.scores.map((value,i)=>[i?'skyScores'+i:'skyScores',JSON.stringify(value)]),
@@ -137,6 +152,8 @@ function restoreForm(){
      return
     }
     info.scores.forEach((_,i)=>localStorage.removeItem('skyRecent'+i))
+    put('skyRename',false)
+    put('skySeenDevices',[])
     put('skyStylePending',true)
     location.reload()
    }],['CANCELAR',cloudPanel]])
