@@ -32,7 +32,7 @@ function logo(){
  }
 }
 logo()
-function orb(c,x,y,d,face,id){
+function orb(c,x,y,d,face,id,gesture){
  const p={...palette,...skins[id]}
  c.save();c.translate(x,y);c.scale(d/100,d/100)
  function oval(color,x,y,a,b,angle=0){
@@ -46,10 +46,19 @@ function orb(c,x,y,d,face,id){
  oval('#fff',-21,-28,11,5,-.58);oval('#fff',-6,-35,3.2,2.4)
  for(const side of [-1,1]){
   oval('#ff617ba8',side*27,12,8,4)
+  if(gesture?.blink>.4&&(gesture.both||side===gesture.side)){
+   c.strokeStyle=p.k;c.lineWidth=3.6;c.beginPath()
+   c.moveTo(side*16-7,1);c.quadraticCurveTo(side*16,-7,side*16+7,1);c.stroke()
+   continue
+  }
   oval(p.k,side*16,-1,5.8,10)
   oval('white',side*16-1,-5,2.1,2.6)
  }
- if(face){oval(p.k,0,15,10,8);oval('#ff6684',0,18,6,3)}
+ if(gesture?.hop){
+  const gape=gesture.hop*(5+4*Math.abs(Math.sin(gesture.hop*4)))
+  if(gesture.kiss){oval('#ff6684',0,15,6,3+gape);oval(p.k,0,15,3,1+gape*.7)}
+  else{oval(p.k,0,15,10,2+gape);oval('#ff6684',0,16+gape*.52,6,gape*.38)}
+ }else if(face){oval(p.k,0,15,10,8);oval('#ff6684',0,18,6,3)}
  else{
   c.strokeStyle=p.k;c.lineWidth=4
   c.beginPath();c.moveTo(-7,12);c.quadraticCurveTo(0,20,7,12);c.stroke()
@@ -57,7 +66,7 @@ function orb(c,x,y,d,face,id){
  c.restore()
 }
 const palette={k:'#210b43',w:'#fff',l:'#fff79e',g:'#ffcf25',o:'#ff931c',b:'#f15124',s:'#ff9980',r:'#ff7960'}
-function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]||0,path,finish){
+function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]||0,path,finish,gesture){
  if(stage>=2)regalia(c,x,y,d,id,stage,false,path,finish)
  c.save()
  const tm=reducedMotion.matches?0:artTime()
@@ -67,7 +76,10 @@ function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]
   const breath=.028*Math.sin(tm*3+id)
   c.scale(1-breath,1+breath)
  }
- heroCore(c,0,0,d,face,id,stage)
+ if(id===13&&stage>=3&&d>=40){
+  halo(c,0,0,d,stage)
+  broteFace(c,d,tm,heroTint(id,path,finish),gesture)
+ }else heroCore(c,0,0,d,face,id,stage,gesture)
  c.restore()
  if(stage===1){
   c.save();c.fillStyle='#beffff'
@@ -78,16 +90,17 @@ function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]
  }
  if(stage>=2||finish||profile.enamel?.[id])regalia(c,x,y,d,id,stage,true,path,finish)
 }
-function heroCore(c,x,y,d,face,id,stage){
+function heroCore(c,x,y,d,face,id,stage,gesture){
  if(stage)halo(c,x,y,d,stage)
  if(id>=4&&heroAtlas.naturalWidth){
   const [a,b,w,h]=bounds[id-4],size=d*1.08/Math.max(w,h)
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.translate(x,y)
   if(face)c.rotate(.10)
   c.drawImage(heroAtlas,a*2,b*2,w*2,h*2,-w*size/2,-h*size/2,w*size,h*size)
+  if(gesture)greetAtlas(c,d,id,gesture)
   c.restore();return
  }
- orb(c,x,y,d,face,id%4)
+ orb(c,x,y,d,face,id%4,gesture)
 }
 function pad(x,y,w){platform(ctx,x,y,w,profile.pad,artTime())}
 // Allow 3x phone screens, bounding the cost of fullscreen drawing on large displays.
@@ -180,7 +193,7 @@ function mode(s){
 }
 function modal(title,body,actions){
  panel.querySelectorAll('.confetti,.recordBanner').forEach(bit=>bit.remove())
- panel.classList.remove('champion','summary','bookPanel')
+ panel.classList.remove('champion','summary','bookPanel','heroPanel')
  panel.querySelector('.award')?.remove()
  $('heading').textContent=title
  panel.querySelector('section').innerHTML=body

@@ -72,11 +72,12 @@ function evolvedTrail(c,b,id,x,y,w,h,d){
  }
  c.restore()
 }
-function movingHero(c,r,b,x,y,d,id,level){
+function movingHero(c,r,b,x,y,d,id,level,gesture){
  const age=r.tick-b.contact
  const squash=!reducedMotion.matches&&age>=0&&age<8 ? .28*Math.pow(1-age/8,2):0
  c.save();c.translate(x,y+d*squash*.5);if(!reducedMotion.matches)c.rotate(Math.atan(b.vx||0)*.32);c.scale(1+squash*.78,1-squash)
- sprite(c,0,0,d,b.vy<0||b.y>.7,id,level)
+ if(gesture)c.rotate(gesture.tilt+gesture.rotation)
+ sprite(c,0,0,d,b.vy<0||b.y>.7,id,level,undefined,undefined,gesture)
  c.restore()
 }
 function halo(c,x,y,d,level){

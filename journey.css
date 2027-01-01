@@ -37,3 +37,52 @@
  #panel.bookPanel footer .primary{grid-column:auto}
  #panel.bookPanel footer button:nth-child(2):last-child{grid-column:2/-1}
 }
+
+/* The portrait and progress stay in sight while the selected pane changes. */
+#panel.heroPanel[open]{height:min(92dvh,765px);padding:clamp(7px,1.8dvh,16px) min(3vw,16px) 15px}
+#panel.heroPanel h2{margin:0;font-size:clamp(21px,4.2dvh,33px)}
+#panel.heroPanel>section{display:flex;overflow:hidden;padding:0 2px}
+#panel.heroPanel .codex{display:grid;grid-template-rows:auto auto minmax(0,1fr);width:100%;font-size:clamp(16px,min(3.1dvh,5.3vw),21px);line-height:1.04}
+#panel.heroPanel #modelHero{height:clamp(82px,21dvh,184px);width:100%;object-fit:contain;cursor:pointer}
+#panel .heroProgress{display:grid;width:100%;grid-template-columns:1fr auto;gap:5px;font-size:.86em;padding:7px 8px;margin:4px 0 0;background:#10083d;border-radius:9px;color:#fff;text-align:left}
+.heroProgress span+span{color:var(--tone)}
+.heroProgress progress{grid-column:1/-1;width:100%;height:7px;appearance:none;border:0;border-radius:6px;overflow:hidden;background:#473587}
+.heroProgress progress::-webkit-progress-bar{background:#473587}
+.heroProgress progress::-webkit-progress-value{background:linear-gradient(90deg,#6deaff,var(--tone))}
+.heroProgress progress::-moz-progress-bar{background:var(--tone)}
+#panel.heroPanel .codex nav{margin:6px 0 9px;gap:5px}
+#panel.heroPanel .codex button{padding:2px;min-height:clamp(34px,5.8dvh,46px);font-size:.92em;box-shadow:0 2px #0e0731}
+#panel.heroPanel .codex .heroTabs button[aria-pressed=true]{color:#150b42;background:#87ffed;border-color:#c3fffc}
+#panel.heroPanel .codex .colors{grid-template-columns:1fr 1fr}
+#panel.heroPanel .colors button{flex-direction:row;gap:5px}
+#panel.heroPanel .colors button:before{content:'';width:.55em;height:.55em;transform:rotate(45deg);background:var(--swatch)}
+#panel.heroPanel .heroText{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px;min-height:0}
+#panel.heroPanel .heroText strong{font-weight:400;color:#ffe881;font-size:.94em}
+#panel.heroPanel .heroText p{margin:.22em 0}
+#panel.heroPanel .powerInfo{background:#271863;border:1px solid #6c57b9;border-radius:10px;padding:6px;font-size:.94em}
+#panel.heroPanel footer{margin-top:7px}
+#panel.heroPanel footer .primary:disabled{background:#241c56;border:2px solid #7664bf;color:#93ffdf;opacity:1;box-shadow:none;text-shadow:none;cursor:default;transform:none}
+@media(max-height:700px){
+ #panel.heroPanel #modelHero{height:18dvh}
+ #panel.heroPanel .codex button{min-height:34px}
+ #panel.heroPanel .codex nav{margin:4px 0 6px}
+}
+@media(max-height:555px){
+ #panel.heroPanel .heroTop{display:grid;grid-template-columns:30% 1fr;align-items:center}
+ #panel.heroPanel #modelHero{grid-row:1/3;height:15dvh}
+ #panel.heroPanel .heroProgress{font-size:.8em;padding:4px;gap:3px}
+ #panel.heroPanel .codex{font-size:16px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #panel.heroPanel[open]{width:min(96vw,710px)}
+ #panel.heroPanel .codex{grid-template-columns:38% 1fr;grid-template-rows:auto minmax(0,1fr);column-gap:10px}
+ #panel.heroPanel .heroTop{grid-row:1/3;display:block;align-self:center}
+ #panel.heroPanel #modelHero{height:28dvh}
+ #panel.heroPanel footer .primary{font-size:15px}
+}
+#panel.heroPanel>section{flex:1}
+#panel.heroPanel .heroText nav:last-child{margin-bottom:3px}
+#panel.heroPanel .heroText nav.colors button{min-height:clamp(32px,5.25dvh,43px)}
+#panel #enemy{width:min(65%,29dvh,215px);filter:drop-shadow(0 4px 5px #09032c)}
+#panel.heroPanel .heroText nav.colors{margin:3px 0 5px;gap:4px}
+#panel.heroPanel .heroText nav.colors:last-child{margin-bottom:0}

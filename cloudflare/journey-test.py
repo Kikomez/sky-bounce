@@ -29,6 +29,24 @@ with sync_playwright() as pw:
     assert 'Brote · Mítico' in p.inner_text('#heroName')
     assert p.evaluate('profile.evolution[1]===2')
     p.click('#heroName')
+    assert p.is_disabled('#panel footer .primary')
+    assert '2.254 rebotes' in p.inner_text('.heroProgress')
+    assert '2.746 para Celestial' in p.inner_text('.heroProgress')
+    for _ in range(3):p.click('#modelHero')
+    for w,h in [(390,640),(320,480),(844,390),(390,844)]:
+        p.set_viewport_size(dict(width=w,height=h))
+        for tab in range(3):
+            p.click(f'[data-tab="{tab}"]')
+            assert p.evaluate('''()=>{
+              const el=panel.querySelector('.heroText')
+              return el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1 &&
+                panel.scrollHeight<=panel.clientHeight+1 && $('modelHero').getBoundingClientRect().top>0
+            }'''),(w,h,tab)
+    p.click('[data-tab="1"]')
+    p.click('[data-form="5"]')
+    assert 'Vista previa' in p.inner_text('.heroTop')
+    p.click('[data-form="3"]')
+    p.click('[data-tab="2"]')
     p.click('[data-path="0"]')
     p.click('[data-dye="1"]')
     for _ in range(3):p.click('#panel footer .primary')

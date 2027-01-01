@@ -14,7 +14,7 @@ Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. 
 
 En **Modo → Aventura** hay cinco mundos con tres niveles cada uno. Devuelve la pelota para atacar al jefe, apunta al centro para hacer doble daño y aleja la base de las franjas rojas. Toca el botón de poder o pulsa Espacio. El poder se recarga con seis rebotes. Cada nivel da monedas una sola vez y cada jefe añade tres fragmentos. Los intentos aumentan la experiencia y los rebotes del personaje. La campaña se guarda con el perfil y queda fuera de las clasificaciones.
 
-Toca el nombre bajo el personaje para conocer su historia, ver su poder y probar sus transformaciones. También puedes abrir **Tienda → Taller**. Tu historial de rebotes cuenta desde el primer día en que el juego empezó a registrarlo. Se conservan las evoluciones con fragmentos.
+Toca el nombre bajo el personaje y explora Personaje, Evolución y Personalizar. Toca varias veces su retrato para ver un giro, un beso y un salto. El ajuste de movimiento reducido del dispositivo desactiva estos gestos. También puedes abrir **Tienda → Taller**. Tu historial de rebotes cuenta desde el primer día en que el juego empezó a registrarlo. Se conservan las evoluciones con fragmentos.
 
 | Forma | Rebotes acumulados | Novedad |
 |---|---:|---|
