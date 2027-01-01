@@ -825,16 +825,16 @@ export default {async fetch(req,env){
  // Compare this run against one best per other player. A lower run
  // would arrive behind existing ties. An actual best keeps its tie-break.
  const result=await db.prepare(base+`, mine AS (
-   SELECT points,pos,rival FROM ranked WHERE player=?3
+   SELECT points,pos,rival FROM ranked WHERE player=?
  ), ahead AS (
-   SELECT r.* FROM ranked r,mine m WHERE r.player<>?3 AND
-    CASE WHEN m.points=?4 THEN r.pos<m.pos ELSE r.points>=?4 END
+   SELECT r.* FROM ranked r,mine m WHERE r.player<>? AND
+    CASE WHEN m.points=? THEN r.pos<m.pos ELSE r.points>=? END
  ), nearest AS (SELECT * FROM ahead ORDER BY pos DESC LIMIT 1)
  SELECT m.*, (SELECT count(*)+1 FROM ahead) place,
    a.points target, coalesce(n.alias,p.name,a.alias) opponent
  FROM mine m LEFT JOIN nearest a ON 1
  LEFT JOIN sky_names n ON n.player=a.player LEFT JOIN pilots p ON p.player=a.player`)
- .bind(mode,period,player,points).first()
+ .bind(mode,period,player,player,points,points).first()
  const {place,target,opponent,...best}=result
  return json({best,comparison:points?{place,target,opponent}:null,alias:assigned})
 }}
