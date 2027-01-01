@@ -53,3 +53,12 @@ body:not([data-theme="0"]) :is(#dock svg,#panel h2,#progress){color:var(--jewel)
 .allKinds button{gap:4px}
 #fittings article{min-height:48px}
 #fittings article span{line-height:1.04}
+#hub #gearHelp{margin:8px 0;width:100%;display:flex;justify-content:space-between;padding:8px 12px;border:1px solid #816acb;background:#130b43;color:#85fff5;font-size:min(4.5vw,20px)}
+#gearHelp span,.gearLock{color:#ffe27c;font-style:normal}
+#hub .card .gearLock{display:block;font-size:.81em;padding:3px 0 6px}
+#panel p.gearLock{padding:8px 5px;background:#120b42;border:1px solid #ae82ed;border-radius:10px;font-size:.88em}
+#panel footer .reserveGear{font-size:clamp(15px,min(5.1vw,3dvh),23px)}
+
+#hub .cards:has(.gearLock) .card{justify-content:flex-start}
+#hub .cards:has(.gearLock) .card span:last-child{margin-top:auto}
+#panel footer .reserveGear{width:100%;margin-bottom:2px;box-shadow:inset 0 3px #fff697,inset 0 -4px #ff8c17,0 3px #100933}

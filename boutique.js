@@ -58,9 +58,10 @@ function showSamples(t){
 }
 function card(k,i){
  const mine=owns(k,i),worn=profile[k]===i,off=mine||byLevel(k,i)?0:discount(k,i)
- const label=worn?'✓ Equipado':mine?'Equipar':byLevel(k,i)?'Nivel '+(i+1):cost(k,i)+' 🪙'
+ const lock=gearLock(k,i,profile.skin)
+ const label=worn?'✓ Equipado':mine?(lock?'En colección':'Equipar'):byLevel(k,i)?'Nivel '+(i+1):cost(k,i)+' 🪙'
  const g=grade(k,i)
- return '<button class="card'+(worn?' equipped':'')+'" data-key="'+k+'" data-index="'+i+'" style="--accent:'+tones[g]+'"><small>'+(off?'−'+off+'%':rarity[g])+(k==='skin'?' ★'.repeat(profile.evolution[i]||0):'')+'</small>'+preview(k,i)+'<strong>'+gear[k][i]+'</strong><span>'+label+'</span></button>'
+ return '<button class="card'+(worn?' equipped':'')+'" data-key="'+k+'" data-index="'+i+'" style="--accent:'+tones[g]+'"><small>'+(off?'−'+off+'%':rarity[g])+(k==='skin'?' ★'.repeat(profile.evolution[i]||0):'')+'</small>'+preview(k,i)+'<strong>'+gear[k][i]+'</strong>'+(lock?'<em class="gearLock">🔒 '+lock.remaining.toLocaleString('es-ES')+' reb.</em>':'')+'<span>'+label+'</span></button>'
 }
 function catalog(page,kind){
  const bag=page==='bag',keys=Object.keys(gear)
@@ -70,6 +71,7 @@ function catalog(page,kind){
  '<button id="openBook" class="wide">'+(bag?'★ Álbum · Familias y secretos':'✦ Taller · Evoluciones y aspectos')+'</button>'+
  '<button id="openChests">'+chest()+'<span><strong>'+(bag?total+' de '+Object.values(gear).flat().length+' artículos':'Cofres y recompensas')+'</strong><small>'+(rewards().some(Boolean)?'Tienes un cofre disponible':'Consigue monedas y fragmentos')+'</small></span>›</button>'+
  '<div class="storeTabs">'+tabs.map(([k,label])=>'<button data-group="'+k+'" aria-pressed="'+(k===kind)+'">'+label+'</button>').join('')+'</div>'
+ html+='<button id="gearHelp">'+names[profile.skin]+' · '+forms[mastery(profile.skin).level]+' <span>🔒 Cómo equipar</span></button>'
  const list=items=>'<div class="cards">'+items.map(({k,i})=>card(k,i)).join('')+'</div>'
  const active=keys.indexOf(kind)
  html+='<div class="categoryBar"><button id="departPick" aria-label="Todas las categorías"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h14v2H1zm0 5h14v2H1zm0 5h14v2H1z"/></svg></button><div class="departments">'+keys.map(k=>'<button data-group="'+k+'" aria-pressed="'+(kind===k)+'">'+categories[k]+'</button>').join('')+'</div></div>'
@@ -85,13 +87,14 @@ function catalog(page,kind){
    return '<button class="suit" data-suit="'+j+'">'+avatar(set.parts[0])+'<span>'+set.name+'<small>'+count+' / 6 · '+(count===6?'Transformación disponible':'Ver piezas')+'</small></span>›</button>'
   }).join('')
  }else if(kind.startsWith('set')){
-  const set=ensembles[+kind.slice(3)]
-  html+='<h3>'+set.name+'</h3><button id="testSet" class="wide">'+(complete(set)?'Transformar y equipar':'Probar conjunto')+'</button>'+list(set.parts.map((i,n)=>({k:ensembleKeys[n],i})))
+  const set=ensembles[+kind.slice(3)],ready=complete(set)&&!blockedGear(setLook(set))
+  html+='<h3>'+set.name+'</h3><button id="testSet" class="wide">'+(ready?'Transformar y equipar':'Probar conjunto')+'</button>'+list(set.parts.map((i,n)=>({k:ensembleKeys[n],i})))
  }else{
   const items=gear[kind].map((_,i)=>({k:kind,i})).filter(v=>!bag||owns(kind,v.i))
   html+='<h3>'+categories[kind]+' · '+items.length+'</h3>'+list(items)
  }
  hub.innerHTML=html
+ $('gearHelp').onclick=()=>modal('EQUIPAMIENTO','Cada personaje recuerda su equipo. Cambia de personaje para recuperar su combinación.<p>Común y Especial están disponibles desde Normal. Las demás piezas piden la evolución indicada por su rareza. El candado muestra cuántos rebotes faltan.</p><p>Puedes probar y comprar por adelantado. Si falta evolución, la compra se guarda sin cambiar tu equipo. Tus piezas anteriores a 6.0.2 siguen disponibles con cualquier personaje.</p>',[['VER MI PERSONAJE',()=>heroPage(profile.skin)],['VOLVER',()=>{}]])
  $('openBook').onclick=()=>bag?album():heroPage(profile.skin)
  $('openChests').onclick=$('gift').onclick
  $('departPick').onclick=()=>{
@@ -109,18 +112,25 @@ function catalog(page,kind){
  hub.querySelectorAll('.card').forEach(b=>b.onclick=()=>detail(b.dataset.key,+b.dataset.index,kind))
  if($('mystery'))$('mystery').onclick=mystery
  if($('testSet'))$('testSet').onclick=()=>{
-  const set=ensembles[+kind.slice(3)],look={...profile}
-  ensembleKeys.forEach((k,n)=>look[k]=set.parts[n])
-  if(complete(set)){equip(look);club(page,kind);soundtrack.cue('fanfare')}
-  else fitting(look)
+  const set=ensembles[+kind.slice(3)],look=setLook(set)
+  if(complete(set)&&equip(look)){club(page,kind);soundtrack.cue('fanfare')}
+  else fitting(look,new Set(ensembleKeys.slice(1)))
  }
 }
+function setLook(set){
+ const look=savedLook(set.parts[0])
+ ensembleKeys.forEach((k,n)=>look[k]=set.parts[n])
+ return look
+}
 function equip(look){
+ if(Object.keys(gear).some(k=>!owns(k,look[k]))||blockedGear(look))return false
+ profile.loadouts[profile.skin]=captureGear(profile)
  const changed=look.frame!==profile.frame||look.epithet!==profile.epithet
  for(const k in gear)profile[k]=look[k]
- profile.wishes=profile.wishes.filter(key=>!profile.owned.includes(key))
- applyStyle();save()
+ profile.loadouts[profile.skin]=captureGear(profile)
+ applyStyle();save();identifyHero()
  if(changed){put('skyStylePending',true);syncStyle()}
+ return true
 }
 function buy(look,quoted){
  const needed=Object.keys(gear).filter(k=>!owns(k,look[k]))
@@ -130,21 +140,28 @@ function buy(look,quoted){
  }
  profile.coins-=price
  for(const k of needed)profile.owned.push(k+look[k])
- equip(look);soundtrack.cue(outfit(look)>=0?'fanfare':'hero')
+ profile.wishes=profile.wishes.filter(key=>!profile.owned.includes(key))
+ if(!equip(look)){
+  if(!needed.length)return false
+  save();syncAlert('Compra guardada en Colección · Tu equipo sigue igual')
+ }
+ soundtrack.cue(outfit(look)>=0?'fanfare':'hero')
  return true
 }
 function detail(k,i,origin=k){
  const mine=owns(k,i),price=cost(k,i),skin=k==='skin',stars=profile.evolution[i]||0
- const actions=[],look={...profile,[k]:i}
+ const actions=[],look=skin?savedLook(i):{...profile,[k]:i}
+ const lock=gearLock(k,i,profile.skin)
  const change=fn=>{
   const scroll=hub.scrollTop
   if(fn()===false)return
   club(section,origin);hub.scrollTop=scroll
  }
  let info=skin?rarity[tier(i)]+' · '+mottos[i]:categories[k]+' · '+rarity[grade(k,i)]
+ if(lock)info+='<p class="gearLock">'+lockText(lock,profile.skin)+'</p><small>'+(mine?'Ya está en tu colección.':'La compra se guardará sin equipar.')+'</small>'
  if(!mine&&byLevel(k,i))info='Se desbloquea en el nivel '+(i+1)
  else if(!mine&&profile.coins<price)info+='<p>Te faltan '+(price-profile.coins)+' monedas</p>'
- else if(profile[k]!==i)actions.push([mine?'EQUIPAR':'COMPRAR · '+price,()=>change(()=>buy(look,mine?0:price))])
+ else if(profile[k]!==i&&!(mine&&lock))actions.push([mine?'EQUIPAR':(lock?'COMPRAR SIN EQUIPAR · ':'COMPRAR · ')+price,()=>change(()=>buy(look,mine?0:price))])
  if(!mine&&!byLevel(k,i)){
   if(discount(k,i))info+='<p><s>'+baseCost(k,i)+'</s> → '+price+' 🪙</p>'
   const key=k+i,marked=profile.wishes.includes(key)
@@ -159,8 +176,9 @@ function detail(k,i,origin=k){
   if(stars<2)info+='<small>O usa fragmentos · '+profile.shards+'/'+needed+' ◆</small>'
   if(stars<2&&profile.shards>=needed)actions.push(['EVOLUCIONAR · '+needed+' ◆',()=>change(()=>{profile.shards-=needed;profile.evolution[i]=stars+1;save();soundtrack.cue('fanfare')})])
  }
- actions.push(['PROBAR',()=>{fitting(look);demo.feature=k}],['VOLVER',()=>{}])
+ actions.push(['PROBAR',()=>{fitting(look,new Set(skin?[]:[k]));demo.feature=k}],['VOLVER',()=>{}])
  modal(gear[k][i],'<figure class="bigItem">'+preview(k,i)+'</figure>'+info,actions)
+ if(lock&&!mine&&profile.coins>=price)panel.querySelector('footer .primary').classList.add('reserveGear')
  paintHeroes(panel)
  if(skin){
   $('seeHero').onclick=()=>heroPage(i)
@@ -188,18 +206,20 @@ function audition(i){
 panel.addEventListener('close',()=>{
  if(!panel.open&&state==='menu')soundtrack.track(0)
 })
-function fitting(look){
+function fitting(look,touched=new Set()){
  const keys=Object.keys(gear)
  const missing=keys.filter(k=>!owns(k,look[k]))
  const price=missing.reduce((n,k)=>n+cost(k,look[k]),0)
  const locked=missing.some(k=>byLevel(k,look[k]))
+ const lock=blockedGear(look)
  const set=outfit(look)
  const actions=[]
- if(!locked&&profile.coins>=price)actions.push([price?'COMPRAR Y EQUIPAR · '+price:'EQUIPAR',()=>{
+ if(!locked&&profile.coins>=price&&(!lock||price))actions.push([price?(lock?'COMPRAR SIN EQUIPAR · ':'COMPRAR Y EQUIPAR · ')+price:'EQUIPAR',()=>{
   if(buy(look,price))club(section,'skin')
  }])
  actions.push(['VOLVER',()=>{}])
  modal('PROBADOR','<canvas id="demo" width="520" height="290"></canvas><small id="demoNote"></small><article id="fittings">'+keys.map(k=>'<article><button aria-label="Anterior '+categories[k]+'">‹</button><span><small>'+categories[k]+'</small><b></b></span><button aria-label="Siguiente '+categories[k]+'">›</button></article>').join('')+'</article>',actions)
+ if(lock&&price&&!locked&&profile.coins>=price)panel.querySelector('footer .primary').classList.add('reserveGear')
  const canvas=$('demo')
  canvas.style.backgroundImage='url('+artwork(look.world)+')'
  demo={look,canvas,r:createRun(1,124),last:performance.now(),input:null}
@@ -208,12 +228,22 @@ function fitting(look){
  canvas.onpointermove=e=>{if(e.buttons)move(e)}
  canvas.onlostpointercapture=()=>{if(demo?.canvas===canvas)demo.input=null}
  $('demoNote').textContent=(set>=0?ensembles[set].name+' ✦ ':'Arrastra la base · ')+(locked?'Mundo por desbloquear':price?'Total '+price+' 🪙 · Saldo '+profile.coins:'Todo en tu colección')
+ if(lock)$('demoNote').textContent+=' · '+lockText(lock,look.skin)
  $('fittings').querySelectorAll('article').forEach((el,j)=>{
   const k=keys[j],i=look[k],n=gear[k].length
-  el.querySelector('b').textContent=gear[k][i]+(owns(k,i)?'':byLevel(k,i)?' 🔒':' · '+cost(k,i))
+  const need=gearLock(k,i,look.skin)
+  el.querySelector('b').textContent=gear[k][i]+(need?' 🔒 '+need.remaining:'')+(owns(k,i)?'':byLevel(k,i)?' 🔒':' · '+cost(k,i))
   el.querySelectorAll('button').forEach((b,a)=>b.onclick=()=>{
    const scroll=panel.querySelector('section').scrollTop
-   look[k]=(i+(a?1:-1)+n)%n;fitting(look)
+   const next=(i+(a?1:-1)+n)%n
+   if(k==='skin'){
+    // Restore the hero's gear, keeping only explicit fitting-room choices.
+    const restored=savedLook(next)
+    for(const key of touched)restored[key]=look[key]
+    fitting(restored,touched)
+   }else{
+    touched.add(k);look[k]=next;fitting(look,touched)
+   }
    demo.feature=k
    panel.querySelector('section').scrollTop=scroll
   })

@@ -46,7 +46,16 @@ El juego guarda en el navegador los cinco mejores resultados por modo, el nivel,
 
 ## Tienda y probador
 
-Toca el icono de tres líneas en Tienda para abrir las 13 categorías. Hay 152 opciones en las diez categorías principales y 15 en música, temas y Chaos, contando los estilos de serie. Las monedas se consiguen jugando. El probador permite combinar piezas antes de comprarlas. Arrastra la plataforma para probar tu diseño. Si sueltas el dedo, la demostración continúa sola. No se gastan monedas hasta confirmar la compra.
+Desde la 6.0.2 cada personaje recuerda su equipo. Las piezas que ya tenías antes de actualizar siguen disponibles con cualquier personaje. Puedes comprar personajes de cualquier rareza y los cinco primeros mundos se siguen desbloqueando con el nivel del jugador.
+
+Para los accesorios nuevos, las piezas comunes y especiales se pueden usar desde Normal. Las demás requieren que el personaje llegue a la evolución indicada. El candado muestra cuántos rebotes le faltan al personaje elegido. Puedes probar cualquier combinación y comprar por adelantado. Si falta evolución, la compra se guarda en Colección y conservas tu equipo. Cuando alcances la evolución necesaria, podrás equipar la pieza sin volver a pagar.
+
+| Evolución | Rebotes | Base | Estela |
+|---|---:|---|---|
+| Celestial | 5.000 | Solsticio | Velo lunar |
+| Divino | 15.000 | Trono solar | Serafín |
+
+Toca el icono de tres líneas en Tienda para abrir las 13 categorías. Hay 156 opciones en las diez categorías principales y 15 en música, temas y Chaos, contando los estilos de serie. Las monedas se consiguen jugando. El probador permite combinar piezas antes de comprarlas. Arrastra la plataforma para probar tu diseño. Si sueltas el dedo, la demostración continúa sola. No se gastan monedas hasta confirmar la compra.
 
 Las seis ofertas diarias cambian a las 00:00 UTC. El lunes cambia la pieza legendaria. Se aplica el mayor descuento disponible entre el 25 % diario, el 40 % semanal y el 35 % por la última pieza de un conjunto. Los nueve conjuntos activan alas y un aura al equipar sus seis piezas. El cofre misterioso cuesta 180 monedas y contiene una pieza nueva de precio base igual o superior. Las piezas disponibles tienen la misma probabilidad.
 

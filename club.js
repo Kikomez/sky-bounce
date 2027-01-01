@@ -10,8 +10,8 @@ const bounds=[
 const names=['Sol','Hielo','Chicle','Lima','Michi','Croac','Bao','Pío','Echo','Nube','Bit','Foxy','Glaciar','Brote','Inferno','Iris','Sombra','Rex','Galaxy','Zenit']
 const mottos=['Siempre sale otra vez.','Pies fríos, pulso firme.','Un salto de fresa.','Velocidad cítrica.','Nueve vidas, un rebote.','Del estanque a las nubes.','Equilibrio de bambú.','El pequeño gran salto.','Navega por el sonido.','Flota entre dimensiones.','Calcula cada curva.','Más listo que la gravedad.','Guardián del hielo.','Dragón del bosque.','Nació en un volcán.','Deja arcoíris al pasar.','Un destello en la noche.','El rugido de la cima.','Una galaxia en cada ojo.','Dragón del amanecer.']
 const signature=i=>['#ffe828','#69ecff','#ff86ca','#aaff52','#ff933d','#00ffa6','#f3e5ff','#fff231','#a678ff','#e1eaff','#66cfff','#ff5534','#6ff6ff','#a2ff40','#ff5510','#ff6bd9','#ff383d','#ffcb38','#bc72ff','#fff8a5'][i]
-const rarity=['Común','Especial','Épica','Legendaria','Mítica']
-const tones=['#adc4ff','#42eeed','#cb84ff','#ffc543','#ff68bd']
+const rarity=['Común','Especial','Épica','Legendaria','Mítica','Celestial','Divina']
+const tones=['#adc4ff','#42eeed','#cb84ff','#ffc543','#ff68bd','#88f7ff','#ffe989']
 const tier=i=>Math.floor(i/4)
 const limits=[0,300,600,1000,1500,2500]
 const leagues=['Bronce','Plata','Oro','Diamante','Maestro','Leyenda']

@@ -1,8 +1,8 @@
 'use strict'
 const gear={
  skin:names,
- pad:['Aqua','Rosa','Oro','Plasma','Magma','Ártica','Tesla','Dragón','Prisma','Fantasma','Imperial','Singularidad','Alien','Sintetizador','Katana','Corsaria','Trineo','Coral','Olimpo','Circuito'],
- trail:['Firma','Cometa','Chispas','Aurora','Fuego','Nieve','Corazones','Sakura','Meteoritos','Burbujas','Rayos','Píxeles','Murciélagos','Monedas','Galaxia','Dragón','Notas','Veneno','Lunas','Hojas','Espuma','Runas','Cometa rojo','Diamantes'],
+ pad:['Aqua','Rosa','Oro','Plasma','Magma','Ártica','Tesla','Dragón','Prisma','Fantasma','Imperial','Singularidad','Alien','Sintetizador','Katana','Corsaria','Trineo','Coral','Olimpo','Circuito','Solsticio','Trono solar'],
+ trail:['Firma','Cometa','Chispas','Aurora','Fuego','Nieve','Corazones','Sakura','Meteoritos','Burbujas','Rayos','Píxeles','Murciélagos','Monedas','Galaxia','Dragón','Notas','Veneno','Lunas','Hojas','Espuma','Runas','Cometa rojo','Diamantes','Velo lunar','Serafín'],
  world:worlds,
  burst:['Destello','Lava','Escarcha','Pétalos','Voltaje','Calaveras','Estrellas','Burbujas','Runas','Espectros','Confeti','Diamantes'],
  guard:['Luz','Llamas','Cristal','Cerezo','Láser','Ancla','Celestial','Marea','Alas','Fantasmas'],
@@ -32,8 +32,53 @@ const byLevel=(k,i)=>k==='world'&&i<5
 const owns=(k,i)=>byLevel(k,i)?level()>i:!i||k==='emotion'&&i<4||profile.owned.includes(k+i)||profile[k]===i
 const complete=set=>set.parts.every((v,n)=>owns(ensembleKeys[n],v))
 const outfit=look=>ensembles.findIndex(set=>set.parts.every((v,n)=>look[ensembleKeys[n]]===v))
-const grade=(k,i)=>k==='skin'?tier(i):Math.min(4,Math.floor(i*5/gear[k].length))
-const baseCost=(k,i)=>k==='skin'&&i>=4?[100,250,500,1000,2500][tier(i)]:['pad','trail','skin'].includes(k)&&i<4?i*20:[60,100,180,320,550][grade(k,i)]
+// Fixed denominators preserve the rarity and price of every pre-6.0.2 item.
+const originalCount={pad:20,trail:24}
+function grade(k,i){
+ if(k==='skin')return tier(i)
+ const length=originalCount[k]??gear[k].length
+ return i>=length?5+i-length:Math.min(4,Math.floor(i*5/length))
+}
+const baseCost=(k,i)=>k==='skin'&&i>=4?[100,250,500,1000,2500][tier(i)]:['pad','trail','skin'].includes(k)&&i<4?i*20:[60,100,180,320,550,850,1300][grade(k,i)]
+const accessories=Object.keys(gear).filter(k=>k!=='skin')
+const captureGear=look=>Object.fromEntries(accessories.map(k=>[k,look[k]]))
+profile.owned??=[]
+// Capture once before any purchase. Old backups may only record a worn item.
+if(!Array.isArray(profile.legacyGear)){
+ for(const k of Object.keys(gear)){
+  const i=profile[k]
+  if(i&&!byLevel(k,i)&&!profile.owned.includes(k+i))profile.owned.push(k+i)
+ }
+ profile.legacyGear=profile.owned.slice()
+ profile.initialGear=captureGear(profile)
+}
+profile.loadouts??={}
+function requirement(k,i){
+ if(!i||k==='skin'||byLevel(k,i)||profile.legacyGear.includes(k+i))return 0
+ return Math.max(0,grade(k,i)-1)
+}
+function gearLock(k,i,id){
+ const required=requirement(k,i)
+ if(!required)return null
+ const m=mastery(id)
+ if(m.level>=required)return null
+ return {required,remaining:milestones[required]-m.hits}
+}
+function lockText(lock,id){
+ return '🔒 '+names[id]+' necesita '+(lock.remaining===1?'1 rebote':lock.remaining.toLocaleString('es-ES')+' rebotes')+' para llegar a '+forms[lock.required]+'.'
+}
+function blockedGear(look){
+ return accessories.map(k=>gearLock(k,look[k],look.skin)).filter(Boolean).sort((a,b)=>b.required-a.required)[0]
+}
+function savedLook(id){
+ const stored=profile.loadouts[id]??profile.initialGear??{}
+ const look={...profile,skin:id}
+ for(const k of accessories){
+  const i=stored[k]
+  look[k]=Number.isInteger(i)&&gear[k][i]&&owns(k,i)&&!gearLock(k,i,id)?i:0
+ }
+ return look
+}
 const stock=Object.entries(gear).flatMap(([k,arr])=>arr.map((_,i)=>({k,i}))).filter(({k,i})=>i&&!byLevel(k,i)&&!(k==='emotion'&&i<4))
 function specials(day=dayOf()){
  const gold=stock.filter(({k,i})=>grade(k,i)===3)
@@ -96,8 +141,8 @@ function stamp(c,mark,x,y,size,color){
 function platform(c,x,y,width,id,t){
  const h=Math.min(width*.19,10+width*.057,29)
  const half=width/2,edge=half-h*.98
- const neon=ink[id],shade='#090c31'
- const light=['#1b7ee9','#b72383','#d45212','#0d9882','#bb143f','#485ce5','#6a28e4','#af1350','#7349e9','#4f38ad','#9f431e','#4c1aba','#07836f','#7033dc','#cd4086','#a9381b','#128874','#166bad','#c27530','#1669ee'][id]
+ const neon=id===20?'#9cfbff':id===21?'#ffde70':ink[id],shade='#090c31'
+ const light=['#1b7ee9','#b72383','#d45212','#0d9882','#bb143f','#485ce5','#6a28e4','#af1350','#7349e9','#4f38ad','#9f431e','#4c1aba','#07836f','#7033dc','#cd4086','#a9381b','#128874','#166bad','#c27530','#1669ee','#7656fa','#fa6c3e'][id]
  c.save();c.translate(x,y)
  c.shadowBlur=0
  function gradient(...colors){
@@ -136,7 +181,12 @@ function platform(c,x,y,width,id,t){
    const u=i*pitch,phase=t*4-i*.67
    const wave=(1+Math.cos(phase))*.5
    c.globalAlpha=.4+wave*.6
-   if(id===6||id===19){
+   if(id===20){
+    const cy=h*(.55+.10*Math.sin(phase))
+    shape(i%3?neon:'#c7a6ff',u,cy-.16*h,u+pitch*.45,cy,u,cy+.16*h,u-pitch*.45,cy)
+   }else if(id===21){
+    shape(i%2?neon:'#ff9954',u,h*.74,u+pitch*.1,h*(.45-.17*wave),u+pitch*.84,h*.74)
+   }else if(id===6||id===19){
     c.strokeStyle=neon;c.lineWidth=h*.085;c.beginPath()
     c.moveTo(u,h*(.45+.22*(i%2)));c.lineTo(u+pitch,h*(.45+.22*((i+1)%2)));c.stroke()
    }else if(id===4||id===13){
@@ -166,6 +216,11 @@ function platform(c,x,y,width,id,t){
    shape(shade,-.85,.31,-.25,.25,-.55,.54)
    rect('#fff',-.58,.31,.16,.09)
   }
+  if(id===20||id===21){
+   const wing=id===20?'#bba7ff':'#fff4bb'
+   shape(wing,-1,.45,-.58,.22,-.04,0,-.25,.46,-.08,.38,-.39,.76)
+   shape(light,-.87,.48,-.26,.19,-.48,.5)
+  }
   if(id===15||id===17)shape(neon,-.88,.75,-.53,1.14,-.2,.7,-.5,.87)
   c.restore()
  }
@@ -186,7 +241,25 @@ function ribbon(c,id,points,x,y,w,h,d,combo,skin){
   const fraction=(j+1)/points.length
   c.globalAlpha=fraction*.88
   const px=x+w*v.x,py=y+h*v.y,size=d*(.26+fraction*.47)*(enhanced?1.26:1)
-  if(id===11){c.fillStyle=ink[j%4];c.fillRect(px-size/2,py-size/2,size,size)}
+  if(id===24||id===25){
+   const lunar=id===24
+   const radius=size*.38
+   c.save();c.translate(px,py);c.rotate(j*.45)
+   c.fillStyle=lunar?'#97faff':'#ffe276'
+   if(lunar){
+    c.beginPath();c.arc(0,0,radius,.55,Math.PI*2-.55)
+    c.bezierCurveTo(-radius*.57,-radius*.56,-radius*.57,radius*.56,radius*.85,radius*.52);c.fill()
+   }else{
+    for(let i=0;i<4;i++){
+     c.rotate(Math.PI/2);c.beginPath();c.moveTo(0,0)
+     c.quadraticCurveTo(radius*.5,-radius*.7,radius*1.6,0)
+     c.quadraticCurveTo(radius*.5,radius*.7,0,0);c.fill()
+    }
+   }
+   c.fillStyle=lunar?'#dabbff':'white'
+   c.beginPath();c.arc(lunar?radius*.46:0,0,radius*.22,0,Math.PI*2);c.fill()
+   c.restore()
+  }else if(id===11){c.fillStyle=ink[j%4];c.fillRect(px-size/2,py-size/2,size,size)}
   else if(j%2===0)stamp(c,trailIcons[id],px,py,size,trailInk[id])
   if(enhanced)stamp(c,'✦',px+Math.sin(j)*d,py,size*.64,'#fffdaa')
  })

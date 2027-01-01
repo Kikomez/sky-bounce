@@ -126,7 +126,7 @@ function heroPage(id,rank=mastery(id).level,path=pathsFor(id),finish=profile.ena
   if(preview)return heroPage(id,m.level,path,finish,tab,false)
   if(m.level>=3)(profile.paths??={})[id]=path
   ;(profile.enamel??={})[id]=finish
-  profile.skin=id;save();club('home');soundtrack.cue('hero')
+  if(equip(savedLook(id))){club('home');soundtrack.cue('hero')}
  }])
  actions.push(['ÁLBUM',album],['VOLVER',()=>{}])
  modal(names[id].toUpperCase(),body,actions)

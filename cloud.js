@@ -30,10 +30,14 @@ async function cloudRequest(code,op,snapshot){
    const {profile:p,playerKey,alias,scores}=data.saved
    if(Array.isArray(scores)&&scores.length===6)scores.push([])
    const valid=n=>Number.isSafeInteger(n)&&n>=0
+   const gearRecord=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([k,i])=>accessories.includes(k)&&valid(i)&&i<gear[k].length)
    if(!p||!Array.isArray(p.owned)||!Array.isArray(p.badges)||!p.daily||!p.evolution||
       ![p.xp,p.coins,p.shards,p.claimedWins,p.wins,p.weekly].every(valid)||
       !Object.keys(gear).every(k=>p[k]===undefined||valid(p[k])&&p[k]<gear[k].length)||
-      ![19,19,23,9,4].every((max,i)=>{const n=[p.skin,p.pad,p.trail,p.world,p.arena][i];return valid(n)&&n<=max})||
+      ![19,gear.pad.length-1,gear.trail.length-1,9,4].every((max,i)=>{const n=[p.skin,p.pad,p.trail,p.world,p.arena][i];return valid(n)&&n<=max})||
+      (p.legacyGear!==undefined&&(!Array.isArray(p.legacyGear)||!p.legacyGear.every(k=>typeof k==='string'&&p.owned.includes(k))))||
+      (p.initialGear!==undefined&&!gearRecord(p.initialGear))||
+      (p.loadouts!==undefined&&(!p.loadouts||typeof p.loadouts!=='object'||Array.isArray(p.loadouts)||!Object.values(p.loadouts).every(gearRecord)))||
       (p.mastery!==undefined&&(!p.mastery||typeof p.mastery!=='object'||Array.isArray(p.mastery)||!Object.values(p.mastery).every(valid)))||
       (p.expedition!==undefined&&(!valid(p.expedition?.cleared)||p.expedition.cleared>15||!p.expedition.stats||
        !Object.values(p.expedition.stats).every(row=>Array.isArray(row)&&row.length===2&&row.every(valid))))||
