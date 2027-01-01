@@ -10,6 +10,10 @@ Mantén la pelota en el aire, encadena rebotes perfectos y compite en la clasifi
 
 Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
 
+## Mundos vivos
+
+La luz y las partículas cambian a medida que sumas puntos. Al cruzar los 100, 250, 500 y 1.000 puntos aparecen fuegos artificiales a los lados de la pantalla. Puedes desactivar estos efectos con la opción de reducir movimiento del dispositivo.
+
 ## Modos
 
 - Chaos añade obstáculos al modo individual.

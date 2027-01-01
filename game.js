@@ -120,6 +120,7 @@ function save(){put('skyPlayer',profile);refresh();window.dispatchEvent(new Even
 let backdrop=-1
 function playSong(){return profile.music?6+profile.music:1+backdrop%5}
 function world(n){
+ if(!Number.isInteger(n)||n<0||n>=art.length)n=0
  if(backdrop===n)return
  backdrop=n
  if(state==="play")soundtrack.track(playSong())
@@ -735,6 +736,7 @@ function render(t){
   ctx.fillStyle=r.fire?'#ff3a131c':'#08033638';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#ffffff38'
   if(L>1)for(let i=.17;i<.85;i+=.026)for(let xx of [L,W-L])ctx.fillRect(xx,H*i,2,7)
+  skyLighting(ctx,r,L,A,H)
   if(r.cpu)drawCPU(r.cpu)
   drawStage(ctx,r,L,0,A,H)
   if(r.shield)barrier(ctx,L,H*.85,A,profile.guard,t)
