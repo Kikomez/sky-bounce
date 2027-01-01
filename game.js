@@ -135,7 +135,7 @@ function resize(){
 resize();window.onresize=resize
 let scores=[]
 function refresh(){
- scores=get(scoreKey(),[]);world(profile.world);$('choose').textContent='MODO · '+modes[selected].toUpperCase()+'  ▾';$('wallet').textContent='NV '+level()+' · '+profile.coins+' 🪙'
+ scores=get(scoreKey(),[]);world(profile.world);$('choose').textContent='MODO · '+modes[selected].toUpperCase()+'  ▾';$('wallet').innerHTML='NV '+level()+' · '+Number(profile.coins)+' <i class="goldPixel" aria-label="Monedas"></i>'
  $('high').textContent=scores[0]?.points||0
 }
 refresh()
@@ -455,10 +455,10 @@ async function flush(){
   for(const [key,item] of pending){
    try{
     const recovered=item.recovered||item.payload.queued
-    const {best,alias:stored}=await requestScore({...item.payload,queued:!!recovered},'all',item.mode)
+    const {best,comparison,alias:stored}=await requestScore({...item.payload,queued:!!recovered},'all',item.mode)
     if(recovered)restored++
     if(stored&&alias===item.payload.alias&&stored!==alias){useName(stored);syncAlert('Nombre actualizado · '+stored)}
-    updateNotice(key,!best.points?'✓ Guardada en Mis partidas':'✓ Guardada · Tu mejor marca '+best.points+' pts · #'+best.pos+(best.rival?' · A '+(best.rival-best.points+1)+' del siguiente':''))
+    showStanding(key,best,comparison,item.payload.points)
    }catch(error){
     if(error.message!=='400'){
      item.recovered=true
@@ -483,7 +483,7 @@ function publishRun(r){
  const item={mode:r.mode,payload:{playedAt:Date.now(),device:installId,queued:!navigator.onLine||pending.size>0,rules:r.rules,runId,key:playerKey,alias,points:r.points,seed:r.seed,inputs:r.inputs,country:profile.country,avatar:profile.skin}}
  const notice=$('published')
  notice.dataset.key=key
- notice.textContent=alias+' · '+(pending.size||!navigator.onLine?'Pendiente de conexión':'Guardando…')
+ notice.textContent=(pending.size||!navigator.onLine?'Pendiente de conexión':'Guardando…')
  pending.set(key,item)
  put(key,item)
  flush()
@@ -549,11 +549,35 @@ function summaryCard(r){
  const percent=r.hits?Math.round(100*r.perfects/r.hits):0
  const secs=Math.floor(r.tick/60),time=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
  const columns=[[r.hits,'Rebotes'],[percent+'%','Precisión'],[r.maxCombo,'Racha'],[time,'Tiempo']]
- const delta=r.previous-r.points
- const comparison=r.record||!r.previous?'':delta?'A '+(delta+1)+' pts de superar tu récord de '+r.previous:'Has igualado tu récord'
- return '<article class="roundStats">'+columns.map(([value,key])=>'<span><strong>'+value+'</strong>'+key+'</span>').join('')+'</article>'+
-  (comparison?'<small class="catchup">'+comparison+'</small>':'')+
-  '<small>'+r.perfects+(r.perfects===1?' perfecto':' perfectos')+(r.capacity?' · '+(r.hits>=45?Math.max(4,r.capacity):r.capacity)+' pelotas máx.':'')+'</small>'
+ return '<article class="roundStats">'+columns.map(([value,key])=>'<span><strong>'+value+'</strong>'+key+'</span>').join('')+'</article>'
+}
+function showStanding(key,best,comparison,points){
+ const status=$('published')
+ if(status?.dataset.key!==key)return
+ status.textContent='✓ Guardada · '+points+' pts'
+ if(!comparison||!points)return
+ const {place,target,opponent}=comparison
+ const actual=best.points===points
+ $('standing').textContent=(actual?'Histórico · #':'Esta partida quedaría #')+place+(actual?'':' · Récord #'+best.pos)
+ if(target!=null)$('nextGoal').textContent='Supera a '+opponent+' · '+(target+1)+' pts'
+}
+function resultHero(id){
+ const rank=mastery(id).level,xp=profile.xp%100
+ return '<div class="pilotResult" style="--shine:'+(formColor[rank]||'#87ffef')+'"><canvas id="portraitEnd" width="160" height="160"></canvas><div>'+
+ '<strong>'+names[id]+' · '+forms[rank]+'</strong><div class="xpLabel">Nivel '+level()+'<span>'+xp+' / 100 XP</span></div>'+
+ '<progress aria-label="Progreso de nivel" max="100" value="'+xp+'"></progress></div></div>'
+}
+function countScore(points){
+ const node=$('totalEnd')
+ if(!points||reducedMotion.matches)return
+ const start=performance.now()
+ function draw(now){
+  if(!node.isConnected||!panel.open)return
+  const f=Math.min(1,Math.max(0,(now-start)/540))
+  node.textContent=Math.floor(points*(1-(1-f)**3))
+  if(f<1)requestAnimationFrame(draw)
+ }
+ draw(start)
 }
 function results(r){
  const actions=[[r.dueling?'REVANCHA':'REPETIR',start]]
@@ -562,11 +586,34 @@ function results(r){
  const link='https://kikomez.github.io/sky-bounce/?duelo='+r.points+'&seed='+r.seed+'&modo='+r.mode
  const share=r.points?'<a id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent('¡Te reto a superar '+r.points+' puntos en Sky Bounce! '+link)+'">Retar por WhatsApp ↗</a>':''
  const title=r.cpu&&r.points===target?'¡EMPATE!':r.dueling?(r.points>target?'¡DUELO GANADO!':'META · '+(target+1)):'FIN DE PARTIDA'
- const score=r.record?'<strong class="newPoints">'+r.points+' <small>PTS</small></strong><span class="gain">'+(r.previous?'Anterior '+r.previous+' · +'+(r.points-r.previous)+' pts':'Primera marca personal')+'</span>':'<b style="font-size:1.75em">'+r.points+' pts</b><br>'
- modal(r.record?'¡NUEVO RÉCORD!':title,score+(r.cpu?'CPU '+r.cpu.name+' · '+target+' pts<br>':'')+(r.record&&r.dueling?title+'<br>':'')+summaryCard(r)+(r.stages?'<br><small id="stageEnd">'+stageSummary(r)+'</small>':'')+'<p>+'+r.coins+' 🪙 · +'+r.points+' XP</p>'+(r.hits?progressCard(profile.skin,r.evolved):'')+r.prizes.join(' · ')+'<small id="published" role="status"></small>'+share,actions)
+ const id=profile.skin??0
+ const record=r.record?(r.previous?'Anterior '+r.previous+' · +'+(r.points-r.previous)+' pts':'Primera marca personal'):
+  (r.previous===r.points&&r.points?'Récord igualado':'Récord personal')+' · '+(r.previous||0)+' pts'
+ const goal=Math.min(100000,Math.max(5,r.points+Math.ceil(r.points*.05)))
+ const score='<div class="newPoints" aria-label="'+r.points+' puntos"><span id="totalEnd">'+r.points+'</span> <small>PTS</small></div><div class="recordEnd">'+record+'</div>'
+ const duel=(r.record&&r.dueling?title+' · ':'')+(r.cpu?'CPU '+r.cpu.name+' · '+target+' pts':'')
+ const details='<details id="moreEnd"><summary>VER DETALLES</summary>'+
+  '<div id="nextGoal">Próximo reto · '+goal+' pts</div>'+r.perfects+(r.perfects===1?' perfecto':' perfectos')+
+  (r.capacity?' · '+(r.hits>=45?Math.max(4,r.capacity):r.capacity)+' pelotas máx.':'')+
+  (r.stages?'<div id="stageEnd">'+stageSummary(r)+'</div>':'')+
+  (r.hits?progressCard(id,r.evolved):'')+r.prizes.join(' · ')+share+'</details>'
+ const rewards='<div class="rewardsEnd"><span><i class="goldPixel" role="img" aria-label="Monedas"></i> +'+r.coins+'</span><span>✦ +'+r.points+' XP</span></div>'
+ modal(r.record?'¡NUEVO RÉCORD!':title,score+duel+summaryCard(r)+rewards+resultHero(id)+
+  (r.evolved?'¡EVOLUCIÓN!':'')+'<div id="standing"></div><small id="published" role="status"></small>'+details,actions)
  panel.classList.add('summary');panel.scrollTop=0
+ const canvas=$('portraitEnd')
+ const draw=()=>sprite(canvas.getContext('2d'),80,80,96,false,id)
+ if(id>=4&&!heroAtlas.naturalWidth)heroAtlas.addEventListener('load',draw,{once:true})
+ else draw()
+ $('moreEnd').ontoggle=e=>{
+  const section=panel.querySelector('section')
+  if(e.target.open)section.scrollTop=e.target.getBoundingClientRect().top-section.getBoundingClientRect().top+section.scrollTop
+  else section.scrollTop=0
+  e.target.firstElementChild.textContent=e.target.open?'OCULTAR DETALLES':'VER DETALLES'
+ }
  if(r.record)celebrateRecord(true)
  else if(r.evolved)soundtrack.cue('fanfare')
+ countScore(r.points)
 }
 function end(){
  mode('end')

@@ -77,6 +77,16 @@ with sync_playwright() as pw:
         p.evaluate("document.getElementById('help').click()")
         assert layout(),('help',w,h)
         p.evaluate("results({points:130,hits:0,tick:3600,maxCombo:1,perfects:0,coins:5,prizes:Array(90).fill('Premio')})")
+        p.evaluate("""()=>{
+          $('published').dataset.key='test'
+          showStanding('test',{points:442,pos:1},{place:4,target:156,opponent:'Luna'},130)
+        }""")
+        assert p.inner_text('#published')=='✓ Guardada · 130 pts'
+        assert p.inner_text('#standing')=='Esta partida quedaría #4 · Récord #1'
+        assert p.evaluate("()=>{const s=panel.querySelector('section');return s.scrollHeight<=s.clientHeight+1}"),('collapsed',w,h)
+        p.click("#moreEnd summary")
+        assert p.inner_text('#nextGoal')=='Supera a Luna · 157 pts'
+        p.wait_for_function("document.getElementById('moreEnd').open")
         assert layout(),('summary',w,h)
     print('Single scroll area and fixed buttons OK in five viewports')
     assert not errors,errors[:2]

@@ -25,7 +25,7 @@ dialog{background:#1b1158;color:white;border:4px solid #9375ff;border-radius:14p
 dialog::backdrop{background:#060229aa}
 h2{font-weight:400;font-size:1.55em;margin:0 0 .45em;color:#ffe465}
 section{color:#e2dfff}
-section div{display:flex;justify-content:space-between;border-bottom:1px solid #524094;padding:.3em}
+section div:where(:not(.summary *)){display:flex;justify-content:space-between;border-bottom:1px solid #524094;padding:.3em}
 footer{display:grid;justify-items:center;gap:2.6dvh;margin-top:3dvh}
 @media(max-aspect-ratio:3/4){h1{top:18%}}
 @media(max-height:500px){dialog{font-size:4dvh}}
@@ -294,4 +294,60 @@ header button{height:var(--control);font-size:min(6vw,4dvh,29px)}
  #panel h2{margin-bottom:3px}
  #panel footer.playMenu{margin-top:7px}
  #panel footer.playMenu button{height:40px}
+}
+
+/* End of run */
+#panel.summary{font-size:clamp(16px,min(3dvh,5.6vw),23px);line-height:1.04}
+#panel.summary h2{margin:0;font-size:1.36em}
+#panel.summary section{padding:3px 4px}
+.summary .newPoints{line-height:.98;font-size:clamp(40px,min(10dvh,17vw),76px)}
+.summary .newPoints small{font-size:.42em;color:#ffe77e}
+.recordEnd{color:#ffe27a;font-size:.95em;margin:.2em 0 .4em}
+.summary footer .primary{box-shadow:inset 0 4px #fffa9e,inset 0 -5px #ff971b,0 3px #100933;margin:0;border:2px solid #ffdc65}
+.summary .roundStats{font-size:clamp(14px,min(4.2vw,2.5dvh),18px);margin:.36em 0}
+.rewardsEnd,.rewardsEnd span{display:flex;align-items:center;justify-content:center;gap:.32em}
+.rewardsEnd{gap:1.3em;color:#ffdd5f;margin:.35em 0}
+.rewardsEnd span+span{color:#87fff3}
+.goldPixel{display:inline-block;width:.92em;aspect-ratio:1;vertical-align:-.08em;background:linear-gradient(90deg,transparent 42%,#fffca4 42% 58%,transparent 58%) center/100% 48% no-repeat,linear-gradient(135deg,#ffe953 40%,#ffb514 40%);border:.09em solid #ffdf49;box-shadow:inset 0 0 0 .09em #da7813,inset 0 .12em #fff7ad;clip-path:polygon(25% 0,75% 0,75% 10%,90% 10%,90% 25%,100% 25%,100% 75%,90% 75%,90% 90%,75% 90%,75% 100%,25% 100%,25% 90%,10% 90%,10% 75%,0 75%,0 25%,10% 25%,10% 10%,25% 10%)}
+.pilotResult{display:grid;grid-template-columns:3.3em 1fr;align-items:center;padding:.14em .85em .14em .15em;gap:.35em;background:linear-gradient(105deg,#412579,#130b42 70%);border:1px solid #7862c7;border-radius:12px}
+.pilotResult canvas{filter:drop-shadow(0 0 5px var(--shine))}
+.pilotResult strong{color:var(--shine);font-weight:400}
+.xpLabel{display:flex;justify-content:space-between;font-size:.8em;margin:.18em 0}
+.xpLabel span{color:#c6bbff}
+.pilotResult progress{display:block;width:100%;height:8px;appearance:none;border:0;border-radius:6px;overflow:hidden;background:#07042a}
+.pilotResult progress::-webkit-progress-bar{background:#07042a}
+.pilotResult progress::-webkit-progress-value{background:linear-gradient(90deg,#23bdff,#60ffdd)}
+.pilotResult progress::-moz-progress-bar{background:#60ffdd}
+#standing:not(:empty){margin-top:.4em;font-size:.9em}
+.summary #published{margin:.25em 0}
+.summary #published:empty{display:none}
+#moreEnd{font-size:.9em;line-height:1.22}
+#moreEnd summary{cursor:pointer;color:#d4cbff;padding:.5em;list-style-position:inside}
+#nextGoal{color:#ffe371;overflow-wrap:anywhere}
+#moreEnd .mastery{display:block;text-align:center}
+#moreEnd .mastery>*{display:block;text-align:center;margin:auto}
+#moreEnd #share{margin:.45em 0;border-radius:8px}
+@media(max-height:610px){
+ #panel.summary{padding:7px 10px 12px}
+ .summary .roundStats{padding:4px 0}
+ .summary .award{display:none}
+ .summary footer{margin-top:5px}
+ .pilotResult{grid-template-columns:2.9em 1fr}
+}
+@media(max-height:440px) and (orientation:landscape){
+ #panel.summary{width:min(92vw,660px)}
+ #panel.summary footer{grid-template-columns:repeat(3,1fr)}
+ #panel.summary footer button{grid-column:auto;font-size:17px;height:40px}
+ #panel.summary section{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:0 12px}
+ .summary .roundStats,.pilotResult{grid-column:2}
+ .summary .roundStats{grid-row:1/3}
+ .pilotResult{grid-row:3/5}
+ #moreEnd{grid-column:1/-1}
+}
+.summary .newPoints{padding:.06em 0}
+#panel.summary section:focus:not(:focus-visible){outline:none}
+@media(max-height:680px){
+ .summary.champion .award{height:7dvh}
+ .summary.champion .award svg{height:7dvh}
+ .summary.champion .newPoints{font-size:8dvh}
 }

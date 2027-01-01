@@ -822,6 +822,19 @@ export default {async fetch(req,env){
  if(installation)writes.push(seenDevice(db,player,installation,now))
  writes.push(db.prepare('INSERT OR IGNORE INTO partidas(player,run_id,mode,alias,avatar,country,points,published) VALUES(?,?,?,?,?,?,?,?)').bind(player,runId,mode,assigned,avatar,country,points,now))
  await db.batch(writes)
- const best=await db.prepare(base+'SELECT points,pos,rival FROM ranked WHERE player=?').bind(mode,period,player).first()
- return json({best,alias:assigned})
+ // Compare this run against one best per other player. A lower run
+ // would arrive behind existing ties. An actual best keeps its tie-break.
+ const result=await db.prepare(base+`, mine AS (
+   SELECT points,pos,rival FROM ranked WHERE player=?3
+ ), ahead AS (
+   SELECT r.* FROM ranked r,mine m WHERE r.player<>?3 AND
+    CASE WHEN m.points=?4 THEN r.pos<m.pos ELSE r.points>=?4 END
+ ), nearest AS (SELECT * FROM ahead ORDER BY pos DESC LIMIT 1)
+ SELECT m.*, (SELECT count(*)+1 FROM ahead) place,
+   a.points target, coalesce(n.alias,p.name,a.alias) opponent
+ FROM mine m LEFT JOIN nearest a ON 1
+ LEFT JOIN sky_names n ON n.player=a.player LEFT JOIN pilots p ON p.player=a.player`)
+ .bind(mode,period,player,points).first()
+ const {place,target,opponent,...best}=result
+ return json({best,comparison:points?{place,target,opponent}:null,alias:assigned})
 }}

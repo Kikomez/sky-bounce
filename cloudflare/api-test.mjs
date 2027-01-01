@@ -35,6 +35,7 @@ assert.equal((await call('scores?mode=3',mark,'https://other.invalid')).status,4
 for(const origin of [site,'https://kikomez.github.io']){
  const response=await call('scores?mode=3',mark,origin)
  assert.equal(response.status,200)
+ assert.equal((await response.clone().json()).comparison.place,1)
  assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin)
 }
 assert.equal(db.prepare('SELECT count(*) AS n FROM partidas').get().n,1)
@@ -74,6 +75,11 @@ const trial={token:'a'.repeat(64),payload:btoa('x'.repeat(200)),version:0,op:'sa
 assert.equal((await call('backup',trial)).status,200)
 assert.equal((await (await call('backup',{...trial,op:'read'})).json()).payload,trial.payload)
 assert.equal((await worker.fetch(probe,pending)).status,409)
+db.prepare("UPDATE boards SET points=? WHERE mode=3 AND period='all'").run(r.points+50)
+db.prepare("INSERT INTO boards VALUES(3,'all','other','Luna',?,1,'',0)").run(r.points)
+const compared=await (await call('scores?mode=3',mark)).json()
+assert.equal(compared.best.pos,1)
+assert.deepEqual(compared.comparison,{place:2,target:r.points,opponent:'Luna'})
 db.exec('DROP INDEX leaderboard')
 assert.equal((await worker.fetch(probe,pending)).status,409)
 db.close()
