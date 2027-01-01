@@ -57,7 +57,28 @@ function orb(c,x,y,d,face,id){
  c.restore()
 }
 const palette={k:'#210b43',w:'#fff',l:'#fff79e',g:'#ffcf25',o:'#ff931c',b:'#f15124',s:'#ff9980',r:'#ff7960'}
-function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]||0){
+function sprite(c,x,y,d,face=false,id=profile.skin,stage=profile.evolution?.[id]||0,path,finish){
+ if(stage>=2)regalia(c,x,y,d,id,stage,false,path,finish)
+ c.save()
+ const tm=reducedMotion.matches?0:artTime()
+ c.translate(x,y)
+ if(d>=45){
+  if(!reducedMotion.matches)c.rotate(.055*Math.sin(tm*(2+id%4)+id))
+  const breath=.028*Math.sin(tm*3+id)
+  c.scale(1-breath,1+breath)
+ }
+ heroCore(c,0,0,d,face,id,stage)
+ c.restore()
+ if(stage===1){
+  c.save();c.fillStyle='#beffff'
+  for(const side of [-1,1]){
+   c.beginPath();c.arc(x+side*d*.44,y-d*(.17+.08*Math.sin(4*tm)),d*.055,0,Math.PI*2);c.fill()
+  }
+  c.restore()
+ }
+ if(stage>=2||finish||profile.enamel?.[id])regalia(c,x,y,d,id,stage,true,path,finish)
+}
+function heroCore(c,x,y,d,face,id,stage){
  if(stage)halo(c,x,y,d,stage)
  if(id>=4&&heroAtlas.naturalWidth){
   const [a,b,w,h]=bounds[id-4],size=d*1.08/Math.max(w,h)
@@ -142,6 +163,9 @@ refresh()
 soundtrack.init()
 function mode(s){
  state=s;keys={};publicName()
+ const campaignPlay=s==='play'&&run?.quest
+ if($('cast'))$('cast').hidden=!campaignPlay
+ $('best').style.visibility=campaignPlay?'hidden':''
  if(s!=='play'&&s!=='pause')soundtrack.mood(null)
  if(s!=='play'){
   $('best').classList.remove('surpassed')
@@ -156,7 +180,7 @@ function mode(s){
 }
 function modal(title,body,actions){
  panel.querySelectorAll('.confetti,.recordBanner').forEach(bit=>bit.remove())
- panel.classList.remove('champion','summary')
+ panel.classList.remove('champion','summary','bookPanel')
  panel.querySelector('.award')?.remove()
  $('heading').textContent=title
  panel.querySelector('section').innerHTML=body
@@ -167,10 +191,17 @@ function modal(title,body,actions){
   if(!i)b.className='primary'
   b.onclick=()=>{panel.close();fn()};foot.append(b)
  })
+ if(panel.querySelector('.codex,.family,.realm,.brief')){
+  panel.classList.add('bookPanel')
+  $('heading').tabIndex=-1
+ }
  panel.showModal()
+ if(panel.classList.contains('bookPanel')){
+  $('heading').focus({preventScroll:true});$('heading').removeAttribute('tabindex')
+ }
  panel.querySelector('section').scrollTop=0
 }
-function home(){mode('menu');refresh()}
+function home(){mode('menu');refresh();identifyHero()}
 const api='https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/scores'
 let playerKey,alias=''
 try{playerKey=localStorage.skyKey;alias=localStorage.skyAlias||''}catch{}
@@ -268,10 +299,10 @@ function rowsMenu(title,entries,desc='',actions=[['VOLVER',home]]){
  }
 }
 function choose(){
- rowsMenu('MODOS',modes.map((name,i)=>[name,hints[i],()=>{
+ rowsMenu('MODOS',[['★ Aventura','15 niveles · 5 jefes',journeyMap],...modes.map((name,i)=>[name,hints[i],()=>{
   selected=i;cpuLevel=null;challenge=i===4;refresh()
   if(i===4)duel();else{panel.close();home()}
- },i===selected]))
+ },i===selected])])
 }
 $('choose').onclick=choose
 const badges=['Primer rebote','Fuego ×3','50 puntos','Doble órbita','Duelista']
@@ -711,7 +742,7 @@ const builtAt=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'sho
 $('help').onclick=()=>{
  const update=location.protocol==='file:'?'':'<a href="./actualizar.html">Buscar actualizaciones</a>'
  const details='<div class="version"><b>Versión '+build.content+'</b><time datetime="'+build.dataset.built+'">'+builtAt+' · hora local</time>'+update+'</div>'
- modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>En Clásico, Duelo y Reto diario, desde los 36 rebotes se suceden etapas en orden variable: el viento empuja la pelota, la luna la frena, las estrellas dan 2 puntos si las alcanzas, la base cambia de tamaño y el turbo dobla los puntos.</p><p>En esos modos tienes tres objetivos a la vez. Al completarlos ganas puntos y llegan otros más difíciles. Si recoges la cápsula dorada aceptas un doble o nada: 5 perfectos en 10 rebotes repiten el premio. Si no lo logras, sigues jugando sin perder puntos.</p><p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> Multibola Frenesí empieza con dos pelotas. La flecha marca la próxima. Tras un fallo, devuelve dos rebotes sin puntuar para recuperarla. El segundo fallo termina la partida.</p><p>A los 10 rebotes llega la dorada ×3, a los 20 la tercera pelota, a los 30 el Arcoíris y a los 45 una ráfaga de cuatro durante 8 s. La cuarta se queda con 75 rebotes y 18 perfectos o al llegar a 115 rebotes. La quinta entra con 150 y 45 perfectos o a los 220 rebotes.</p><p>Desde 60 rebotes se alternan Fusión, Turbo con aviso, Diana (+10), Arcoíris (+8 por devolver todos los colores), Dorada y Frenesí (×2 durante 10 s).</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p><p>Cada personaje evoluciona al completar partidas con él. Suma 100 rebotes para Épico y 400 para Legendario. En Colección también puedes usar fragmentos. Las mejoras son visuales.</p><p>En Clásico, una salvada en el extremo activa un instante de cámara lenta. Con movimiento reducido se desactiva. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
+ modal('CÓMO JUGAR',details+'Desliza el dedo, mueve el ratón o usa las flechas. Los bordes desvían la pelota y el centro da 2 puntos.<p>3 perfectos dan escudo. Con 5 activas Fuego ×3 durante 10 s.</p>Recoge las cápsulas con la base para obtener imán, escudo, cámara lenta o base gigante.<p>En Clásico, Duelo y Reto diario, desde los 36 rebotes se suceden etapas en orden variable: el viento empuja la pelota, la luna la frena, las estrellas dan 2 puntos si las alcanzas, la base cambia de tamaño y el turbo dobla los puntos.</p><p>En esos modos tienes tres objetivos a la vez. Al completarlos ganas puntos y llegan otros más difíciles. Si recoges la cápsula dorada aceptas un doble o nada: 5 perfectos en 10 rebotes repiten el premio. Si no lo logras, sigues jugando sin perder puntos.</p><p>Elige un modo sobre Jugar. En Duelo puedes medirte con una CPU local, fijar una meta o compartir tu marca.</p><p> Multibola Frenesí empieza con dos pelotas. La flecha marca la próxima. Tras un fallo, devuelve dos rebotes sin puntuar para recuperarla. El segundo fallo termina la partida.</p><p>A los 10 rebotes llega la dorada ×3, a los 20 la tercera pelota, a los 30 el Arcoíris y a los 45 una ráfaga de cuatro durante 8 s. La cuarta se queda con 75 rebotes y 18 perfectos o al llegar a 115 rebotes. La quinta entra con 150 y 45 perfectos o a los 220 rebotes.</p><p>Desde 60 rebotes se alternan Fusión, Turbo con aviso, Diana (+10), Arcoíris (+8 por devolver todos los colores), Dorada y Frenesí (×2 durante 10 s).</p><p>En Chaos, desde 10 puntos, los aros avisan 1,5 s antes de activarse. El bumper desvía, el cristal invierte la dirección, el planeta atrae y los portales te transportan. Tras tocarlos, devuelve la pelota para ganar 3 puntos. Tres perfectos los neutralizan.</p><p>En Sky Battle Chaos cada rebote carga un ataque automático. Los perfectos cargan el doble y tres seguidos ante un obstáculo lo devuelven.</p><p>Cada personaje evoluciona al completar partidas con él. Toca el nombre bajo tu personaje para abrir el taller y el álbum. Suma 100 rebotes para Épico, 400 para Legendario, 1.500 para Mítico, 5.000 para Celestial y 15.000 para Divino. Desde Mítico puedes elegir una especialización gratis. En Divino ganas una estrella cada 5.000 rebotes más.</p><p>En Modo → Aventura, usa el botón de poder o Espacio. Las misiones dan XP y rebotes para evolucionar. Los premios se cobran una vez y las partidas no entran en el ranking. En Colección también puedes usar fragmentos. Las mejoras son visuales.</p><p>En Clásico, una salvada en el extremo activa un instante de cámara lenta. Con movimiento reducido se desactiva. Cada victoria en Sky Battle suma 50 trofeos.</p>',[['JUGAR',()=>selected===4?duel():start()],['MENÚ',home]])
 }
 function pause(){
  if(state!=='play')return
@@ -744,6 +775,7 @@ onkeydown=e=>{
  if(e.repeat||state==='battle')return
  if(panel.open||$('mixer').open)return
  if(!$('hub').hidden){if(e.key==='Escape')club('home');return}
+ if(e.code==='Space'&&state==='play'&&run.quest){e.preventDefault();castSpell();return}
  if(e.key==='Escape'||e.code==='KeyP')pause()
  else if(e.code==='Space'&&state==='menu'&&document.activeElement===document.body)$('play').click()
  else keys[e.code]=true
@@ -778,7 +810,7 @@ function effect(type,b,gain){
  if(type==='bonus'){msg='';soundtrack.cue('milestone');return}
  if(type!=='star')soundtrack.cue(type,r)
  if(!landed)for(let i=0;i<18;i++)particles.push({x:b.x,y:b.y,vx:random()-.5,vy:-random()*.65,life:.46,color:i%2?'#fff':perfect?'#ffdb3a':'#4cfff9'})
- if(gain&&r.hits%12===0&&!r.stage&&!(r.stages&&r.hits===36)){
+ if(!r.quest&&gain&&r.hits%12===0&&!r.stage&&!(r.stages&&r.hits===36)){
   if(profile.world<5)world((backdrop+1)%Math.min(5,level()))
   msg=worlds[backdrop]+' · '+msg
  }
@@ -787,6 +819,7 @@ function tick(){
  const r=run
  input=Math.min(1,Math.max(0,input+.023*(Number(!!(keys.ArrowRight||keys.KeyD))-Number(!!(keys.ArrowLeft||keys.KeyA)))))
  const n=Math.round(input*255)
+ if(r.quest)return missionTick(r,n)
  tape+=String.fromCharCode(n)
  const before=r.points,stage=r.stage
  advance(r,n,effect)
@@ -848,6 +881,7 @@ function render(t){
   ctx.fillStyle='#ffffff38'
   if(L>1)for(let i=.17;i<.85;i+=.026)for(let xx of [L,W-L])ctx.fillRect(xx,H*i,2,7)
   skyLighting(ctx,r,L,A,H)
+  if(r.quest)drawQuest(ctx,r)
   if(r.cpu)drawCPU(r.cpu)
   drawStage(ctx,r,L,0,A,H)
   if(r.shield)barrier(ctx,L,H*.85,A,profile.guard,t)

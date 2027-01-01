@@ -66,6 +66,7 @@ function catalog(page,kind){
  const total=keys.reduce((sum,k)=>sum+gear[k].filter((_,i)=>owns(k,i)).length,0)
  const tabs=[['deals','Ofertas'],['sets','Conjuntos'],['wish','♡ Deseos'],['fit','Probar']]
  let html=title(bag?'Colección':'Tienda')+
+ '<button id="openBook" class="wide">'+(bag?'★ Álbum · Familias y secretos':'✦ Taller · Evoluciones y aspectos')+'</button>'+
  '<button id="openChests">'+chest()+'<span><strong>'+(bag?total+' de '+Object.values(gear).flat().length+' artículos':'Cofres y recompensas')+'</strong><small>'+(rewards().some(Boolean)?'Tienes un cofre disponible':'Consigue monedas y fragmentos')+'</small></span>›</button>'+
  '<div class="storeTabs">'+tabs.map(([k,label])=>'<button data-group="'+k+'" aria-pressed="'+(k===kind)+'">'+label+'</button>').join('')+'</div>'
  const list=items=>'<div class="cards">'+items.map(({k,i})=>card(k,i)).join('')+'</div>'
@@ -90,6 +91,7 @@ function catalog(page,kind){
   html+='<h3>'+categories[kind]+' · '+items.length+'</h3>'+list(items)
  }
  hub.innerHTML=html
+ $('openBook').onclick=()=>bag?album():heroPage(profile.skin)
  $('openChests').onclick=$('gift').onclick
  $('departPick').onclick=()=>{
   modal('CATEGORÍAS','<article class="allKinds">'+keys.map(k=>'<button data-k="'+k+'">'+categories[k]+' <b>'+gear[k].length+'</b></button>').join('')+'</article>',[['VOLVER',()=>{}]])
@@ -149,6 +151,7 @@ function detail(k,i,origin=k){
    profile.wishes=marked?profile.wishes.filter(v=>v!==key):[...profile.wishes,key];save()
   })])
  }
+ if(skin)info+='<button id="seeHero" class="wide">Historia y evoluciones</button>'
  if(mine&&skin){
   const needed=(stars+1)*5
   info+=progressCard(i)
@@ -158,6 +161,7 @@ function detail(k,i,origin=k){
  actions.push(['PROBAR',()=>{fitting(look);demo.feature=k}],['VOLVER',()=>{}])
  modal(gear[k][i],'<figure class="bigItem">'+preview(k,i)+'</figure>'+info,actions)
  paintHeroes(panel)
+ if(skin)$('seeHero').onclick=()=>heroPage(i)
  if(k==='music')audition(i)
 }
 function mystery(){

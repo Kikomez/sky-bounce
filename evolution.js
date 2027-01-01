@@ -1,20 +1,21 @@
 'use strict'
-const forms=['Normal','Épico','Legendario']
-const milestones=[0,100,400]
+const forms=['Normal','Épico','Legendario','Mítico','Celestial','Divino']
+const milestones=[0,100,400,1500,5000,15000]
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const motifs=Array.from('✹❄♥✦✧❀◆♫✶☁⚡✸❅✿✷★✣♛✵✴')
-const formColor=['','#72ffff','#ffdb52']
+const formColor=['','#72ffff','#ffdb52','#ff83d8','#a7bfff','#fff6bd']
+const prestige=hits=>Math.max(0,Math.floor((hits-15000)/5000))
 function mastery(id){
  const level=profile.evolution[id]||0
  const hits=profile.mastery?.[id]||0
- const next=level<2?milestones[level+1]:0
+ const next=level<5?milestones[level+1]:0
  return {level,hits,next}
 }
 function earnHits(id,count){
  const old=mastery(id)
  profile.mastery??={}
  const total=profile.mastery[id]=old.hits+count
- const level=Math.max(old.level,total>=milestones[2]?2:total>=milestones[1]?1:0)
+ const level=Math.max(old.level,milestones.filter(n=>total>=n).length-1)
  if(level===old.level)return false
  profile.evolution[id]=level
  return true
@@ -24,7 +25,7 @@ function progressCard(id,unlocked=false){
  const title=(unlocked?'¡EVOLUCIÓN! · ':'')+names[id]+' · '+forms[level]
  return '<div class="mastery'+(unlocked?' unlocked':'')+'" style="--shine:'+(formColor[level]||signature(id))+'"><strong>'+title+'</strong>'+
  (next?'<progress aria-label="Rebotes para '+forms[level+1]+'" value="'+hits+'" max="'+next+'"></progress><small>'+hits+' / '+next+' rebotes · '+forms[level+1]+'</small>':
- '<small>★ '+hits+' rebotes · Nivel máximo ★</small>')+'</div>'
+ '<small>★ '+hits+' rebotes · Prestigio '+prestige(hits)+' ★<br>'+ (5000-(hits-15000)%5000)+' para la próxima estrella</small>')+'</div>'
 }
 // Visual events are local to the rendered run. Replays use only the input tape.
 function contact(r,b,id,perfect){
@@ -67,14 +68,14 @@ function evolvedTrail(c,b,id,x,y,w,h,d){
  for(let i=1;i<trail.length;i+=3){
   const u=trail[i],side=i%2?1:-1
   c.globalAlpha=.22+i*.045
-  stamp(c,level===2?'✦':'◆',x+u.x*w+side*d*.56,y+u.y*h,d*(.2+i*.024),formColor[level])
+  stamp(c,level>=4?motifs[id]:level>=2?'✦':'◆',x+u.x*w+side*d*.56,y+u.y*h,d*(.2+i*.024),level>=3?heroTint(id):formColor[level])
  }
  c.restore()
 }
 function movingHero(c,r,b,x,y,d,id,level){
  const age=r.tick-b.contact
  const squash=!reducedMotion.matches&&age>=0&&age<8 ? .28*Math.pow(1-age/8,2):0
- c.save();c.translate(x,y+d*squash*.5);c.scale(1+squash*.78,1-squash)
+ c.save();c.translate(x,y+d*squash*.5);if(!reducedMotion.matches)c.rotate(Math.atan(b.vx||0)*.32);c.scale(1+squash*.78,1-squash)
  sprite(c,0,0,d,b.vy<0||b.y>.7,id,level)
  c.restore()
 }
@@ -83,8 +84,8 @@ function halo(c,x,y,d,level){
  c.save();c.translate(x,y)
  c.shadowColor=color;c.shadowBlur=d*.22
  c.strokeStyle=color;c.lineWidth=Math.max(1,d*.036)
- c.rotate(time*(level===2?1.6:-1))
- const n=level===2?5:3
+ c.rotate(time*(level>=2?1.6:-1))
+ const n=level>=2?5:3
  for(let i=0;i<n;i++){
   c.rotate(2*Math.PI/n)
   c.beginPath();c.arc(0,0,d*.57,.12,2*Math.PI/n-.12);c.stroke()

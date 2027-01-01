@@ -11,7 +11,7 @@ assert.equal(earnHits(0,1),true)
 assert.deepEqual(mastery(0),{level:1,hits:100,next:400})
 assert.equal(earnHits(0,300),true)
 assert.equal(earnHits(0,5),false)
-assert.deepEqual(mastery(0),{level:2,hits:405,next:0})
+assert.deepEqual(mastery(0),{level:2,hits:405,next:1500})
 assert.equal(mastery(1).hits,1)
 for(const id of [2,3]){
  assert.equal(earnHits(id,5),false)
@@ -34,3 +34,8 @@ for(const options of [{dueling:true},{cpu:true},{}]){
  assert.equal(r.closeup,undefined)
 }
 console.log('Evolution · 20 motifs, milestones, existing upgrades and close saves OK')
+
+for(const [hits,level,next] of [[2254,3,5000],[5000,4,15000],[15000,5,0],[25000,5,0]]){
+ earnHits(0,hits-mastery(0).hits)
+ assert.deepEqual(mastery(0),{hits,level,next})
+}

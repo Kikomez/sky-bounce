@@ -10,6 +10,23 @@ Mantén la pelota en el aire, encadena rebotes perfectos y compite en la clasifi
 
 Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
 
+## Aventura y evolución · 6.0
+
+En **Modo → Aventura** hay cinco mundos con tres niveles cada uno. Devuelve la pelota para atacar al jefe, apunta al centro para hacer doble daño y aleja la base de las franjas rojas. Toca el botón de poder o pulsa Espacio. El poder se recarga con seis rebotes. Cada nivel da monedas una sola vez y cada jefe añade tres fragmentos. Los intentos aumentan la experiencia y los rebotes del personaje. La campaña se guarda con el perfil y queda fuera de las clasificaciones.
+
+Toca el nombre bajo el personaje para conocer su historia, ver su poder y probar sus transformaciones. También puedes abrir **Tienda → Taller**. Tu historial de rebotes cuenta desde el primer día en que el juego empezó a registrarlo. Se conservan las evoluciones con fragmentos.
+
+| Forma | Rebotes acumulados | Novedad |
+|---|---:|---|
+| Épico | 100 | Aura luminosa |
+| Legendario | 400 | Adornos dorados |
+| Mítico | 1.500 | Alas y elección gratuita de especialización |
+| Celestial | 5.000 | Brillo y estela personal |
+| Divino | 15.000 | Corona y órbita de luz |
+| Prestigio | Cada 5.000 adicionales | Una estrella y un nuevo color de corona |
+
+En **Colección → Álbum**, completa cada familia de cuatro personajes para reclamar 100 monedas y cinco fragmentos. Los acabados del taller se compran con monedas del juego y se comparten entre los personajes.
+
 ## Mundos vivos
 
 La luz y las partículas cambian a medida que sumas puntos. Al cruzar los 100, 250, 500 y 1.000 puntos aparecen fuegos artificiales a los lados de la pantalla. Puedes desactivar estos efectos con la opción de reducir movimiento del dispositivo.
@@ -61,7 +78,7 @@ En Social → Progreso en la nube → Activar copia puedes generar un código pr
 
 ## Clasificación
 
-Cada partida individual terminada en Cloudflare Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Social → Perfil para editar tu alias y bandera. Al conectar, los cambios también se reflejan en las clasificaciones anteriores de esta identidad sin alterar puntos ni fechas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
+Cada partida individual de los siete modos competitivos terminada en Cloudflare Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Social → Perfil para editar tu alias y bandera. Al conectar, los cambios también se reflejan en las clasificaciones anteriores de esta identidad sin alterar puntos ni fechas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
 
 Al finalizar se envían alias, bandera opcional, avatar, identificador aleatorio, puntuación, semilla y movimientos de la plataforma. El servidor reproduce la partida y descarta los movimientos después de validar. No impide bots ni garantiza una identidad única. Conserva una huella del identificador y el mejor resultado por modo y período, con fecha, avatar, bandera y alias públicos. El primer jugador en alcanzar la marca gana el desempate. Las semanas comienzan el lunes UTC. El histórico clásico incluye las marcas anteriores. Los nombres son únicos sin distinguir mayúsculas. Se comprueba su disponibilidad al editar y se reservan durante 30 días tras cambiarlos. Al borrar los datos del navegador se pierde la identidad local.
 

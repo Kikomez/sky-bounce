@@ -35,7 +35,11 @@ async function cloudRequest(code,op,snapshot){
       !Object.keys(gear).every(k=>p[k]===undefined||valid(p[k])&&p[k]<gear[k].length)||
       ![19,19,23,9,4].every((max,i)=>{const n=[p.skin,p.pad,p.trail,p.world,p.arena][i];return valid(n)&&n<=max})||
       (p.mastery!==undefined&&(!p.mastery||typeof p.mastery!=='object'||Array.isArray(p.mastery)||!Object.values(p.mastery).every(valid)))||
-      !Object.values(p.evolution).every(n=>valid(n)&&n<=2)||/[<>]/.test(JSON.stringify(p))||
+      (p.expedition!==undefined&&(!valid(p.expedition?.cleared)||p.expedition.cleared>15||!p.expedition.stats||
+       !Object.values(p.expedition.stats).every(row=>Array.isArray(row)&&row.length===2&&row.every(valid))))||
+      [p.paths,p.enamel].some(v=>v!==undefined&&(!v||typeof v!=='object'||!Object.values(v).every(n=>valid(n)&&n<4)))||
+      [p.dyes,p.families].some(v=>v!==undefined&&(!Array.isArray(v)||!v.every(valid)))||
+      !Object.values(p.evolution).every(n=>valid(n)&&n<=5)||/[<>]/.test(JSON.stringify(p))||
       !Array.isArray(scores)||scores.length!==modes.length||!scores.every(list=>Array.isArray(list)&&list.every(row=>valid(row.points)))||
       typeof alias!=='string'||!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9_-]{2,12}$/.test(alias)||typeof playerKey!=='string'||!/^[a-f0-9]{64}$/.test(playerKey))throw Error('invalid')
   }
