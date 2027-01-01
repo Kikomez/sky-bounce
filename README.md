@@ -1,40 +1,14 @@
 # Sky Bounce
 
-[Jugar](https://sky-bounce.pages.dev/) · [Trasladar mi progreso](https://kikomez.github.io/sky-bounce/) · [Despliegue](cloudflare/README.md)
+**[Jugar a Sky Bounce](https://sky-bounce.pages.dev/)** · https://sky-bounce.pages.dev/
+
+Mantén la pelota en el aire, encadena rebotes perfectos y compite en la clasificación mundial. Juega desde el móvil o el ordenador, en solitario o en un duelo en directo con amigos.
+
+¿Jugabas en GitHub Pages? [Abre la dirección anterior](https://kikomez.github.io/sky-bounce/) en el mismo navegador y dispositivo para trasladar tu progreso.
+
+## Cómo jugar
 
 Mueve la plataforma con un dedo, ratón, flechas o A y D. Pausa con P o Escape. Un rebote suma un punto. Un golpe centrado suma dos. Tres perfectos dan un escudo y cinco activan Fuego ×3 durante diez segundos. Los objetos que caen se recogen con la plataforma. El imán, la cámara lenta y la plataforma gigante duran siete segundos.
-
-## Tienda y probador · versión 4.3
-
-Toca el icono de tres líneas en Tienda para abrir las 13 categorías. Hay 152 opciones en las diez categorías principales y 15 en música, temas y Chaos, contando los estilos de serie. Las monedas se consiguen jugando. El probador permite combinar piezas antes de comprarlas. Arrastra la plataforma para probar tu diseño. Si sueltas el dedo, la demostración continúa sola. No se gastan monedas hasta confirmar la compra.
-
-Las seis ofertas diarias cambian a las 00:00 UTC. El lunes cambia la pieza legendaria. Se aplica el mayor descuento disponible entre el 25 % diario, el 40 % semanal y el 35 % por la última pieza de un conjunto. Los nueve conjuntos activan alas y un aura al equipar sus seis piezas. El cofre misterioso cuesta 180 monedas y contiene una pieza nueva de precio base igual o superior. Las piezas disponibles tienen la misma probabilidad.
-
-Los marcos y títulos equipados se ven en el ranking público. La emoción elegida se coloca al principio de los accesos rápidos de Sky Battle. Los estilos no alteran las colisiones. Las canciones nuevas se pueden escuchar antes de comprarlas y equipar para los modos individuales.
-
-## Chaos · versión 4.2
-
-En la pantalla inicial toca Elige tu nombre para personalizar el alias generado y la bandera. Puedes modificarlos más tarde con Editar nombre.
-
-En Modo → Chaos, los obstáculos aparecen a partir de 10 puntos y la clasificación es independiente. El bumper desvía la pelota y el cristal cambia su dirección horizontal. A partir de 30 puntos entra en la rotación el planeta, que atrae la pelota. Desde 55 también pueden aparecer portales emparejados. Cada aviso dura 1,5 segundos. El obstáculo dura hasta 5 segundos y solo afecta al 40 % superior. Tras el impacto, devuelve la pelota con la base para sumar 3 puntos extra.
-
-En Sky Battle el creador elige Clásico o Chaos. También puedes tocar el nombre de un amigo disponible y elegir Retar Chaos. Cada rebote llena una de las cuatro barras de energía, cada perfecto llena dos. Al completarlas se lanza un ataque automático, con 8 segundos entre lanzamientos. Tres perfectos consecutivos durante un aviso u obstáculo lo neutralizan y preparan una devolución. Los ataques se detienen al final de la ronda para dejar tiempo de reacción. El servidor calcula los ataques a partir de las jugadas verificadas.
-
-## Amigos · versión 4.1
-
-Abre Social → Amigos para activar las invitaciones en este navegador. Comparte únicamente tu código de jugador de 12 caracteres. El código privado de recuperación permite acceder al perfil completo y nunca debe compartirse. Añade a otro jugador con su código o desde Rivales, donde aparecen las series anteriores de Sky Battle. Ambos deben abrir Amigos para usar las invitaciones.
-
-Cuando acepte, toca ☆ para marcarlo como favorito o su nombre para ver la ficha de rivalidad. La ficha incluye victorias, mejores rachas, récord clásico, trofeos y las últimas 20 series. El ranking de amigos se ordena por trofeos y desempata por récord clásico. La amistad y los favoritos están asociados a la identidad del jugador en el servidor.
-
-Solo los amigos aceptados ven tu disponibilidad. Toca Ocultarme para aparecer sin conexión. Con el juego abierto y visible, el menú consulta los retos cada 7 segundos. Caducan al minuto y no interrumpen partidas. La disponibilidad puede tardar unos segundos en cambiar. El servidor guarda identificadores derivados, código, perfil, último contacto y relaciones. Los favoritos son privados.
-
-## Colección y ligas · versión 4.0
-
-En Tienda puedes ver los 20 personajes antes de gastar monedas. En Colección puedes equiparlos y desbloquear dos auras con 5 y 10 fragmentos. Los cambios son visuales y no afectan a la física.
-
-Abre un cofre diario, otro por cada serie ganada en Sky Battle y uno semanal tras la primera victoria de la semana UTC. El semanal incluye un personaje nuevo si aún te falta alguno. Cada serie ganada suma 50 trofeos, incluidas las victorias anteriores. Bronce, Plata, Oro, Diamante, Maestro y Leyenda comienzan en 0, 300, 600, 1000, 1500 y 2500 trofeos. En Ligas puedes elegir entre las arenas desbloqueadas.
-
-En Social → Progreso en la nube → Activar copia puedes generar un código privado para recuperar el perfil en otro dispositivo. Guárdalo fuera del navegador y espera a que se confirme el guardado. Cualquiera que tenga el código podrá acceder a tu perfil. El servidor guarda la copia cifrada. Recuperar sustituye el progreso local. Si dos dispositivos avanzan por separado, el juego avisa y permite guardar la segunda partida con otro código. Las copias no se fusionan.
 
 ## Modos
 
@@ -49,6 +23,38 @@ En Social → Progreso en la nube → Activar copia puedes generar un código pr
 
 El juego guarda en el navegador los cinco mejores resultados por modo, el nivel, las monedas y los objetos. Cada punto da 1 XP. Se abre un mundo cada 100 XP hasta el nivel 5. Los cinco mundos iniciales rotan cada 12 rebotes, o con cada etapa, entre los que tengas abiertos. Los cinco de la tienda se mantienen al equiparlos. Los logros dan 10 monedas, los récords 5 y cada misión diaria 15. Las tres misiones cambian cada día e incluyen retos de etapas si tu récord en Clásico llega a 60 puntos.
 
+## Tienda y probador
+
+Toca el icono de tres líneas en Tienda para abrir las 13 categorías. Hay 152 opciones en las diez categorías principales y 15 en música, temas y Chaos, contando los estilos de serie. Las monedas se consiguen jugando. El probador permite combinar piezas antes de comprarlas. Arrastra la plataforma para probar tu diseño. Si sueltas el dedo, la demostración continúa sola. No se gastan monedas hasta confirmar la compra.
+
+Las seis ofertas diarias cambian a las 00:00 UTC. El lunes cambia la pieza legendaria. Se aplica el mayor descuento disponible entre el 25 % diario, el 40 % semanal y el 35 % por la última pieza de un conjunto. Los nueve conjuntos activan alas y un aura al equipar sus seis piezas. El cofre misterioso cuesta 180 monedas y contiene una pieza nueva de precio base igual o superior. Las piezas disponibles tienen la misma probabilidad.
+
+Los marcos y títulos equipados se ven en el ranking público. La emoción elegida se coloca al principio de los accesos rápidos de Sky Battle. Los estilos no alteran las colisiones. Las canciones nuevas se pueden escuchar antes de comprarlas y equipar para los modos individuales.
+
+## Chaos
+
+En la pantalla inicial toca Elige tu nombre para personalizar el alias generado y la bandera. Puedes modificarlos más tarde con Editar nombre.
+
+En Modo → Chaos, los obstáculos aparecen a partir de 10 puntos y la clasificación es independiente. El bumper desvía la pelota y el cristal cambia su dirección horizontal. A partir de 30 puntos entra en la rotación el planeta, que atrae la pelota. Desde 55 también pueden aparecer portales emparejados. Cada aviso dura 1,5 segundos. El obstáculo dura hasta 5 segundos y solo afecta al 40 % superior. Tras el impacto, devuelve la pelota con la base para sumar 3 puntos extra.
+
+En Sky Battle el creador elige Clásico o Chaos. También puedes tocar el nombre de un amigo disponible y elegir Retar Chaos. Cada rebote llena una de las cuatro barras de energía, cada perfecto llena dos. Al completarlas se lanza un ataque automático, con 8 segundos entre lanzamientos. Tres perfectos consecutivos durante un aviso u obstáculo lo neutralizan y preparan una devolución. Los ataques se detienen al final de la ronda para dejar tiempo de reacción. El servidor calcula los ataques a partir de las jugadas verificadas.
+
+## Amigos
+
+Abre Social → Amigos para activar las invitaciones en este navegador. Comparte únicamente tu código de jugador de 12 caracteres. El código privado de recuperación permite acceder al perfil completo y nunca debe compartirse. Añade a otro jugador con su código o desde Rivales, donde aparecen las series anteriores de Sky Battle. Ambos deben abrir Amigos para usar las invitaciones.
+
+Cuando acepte, toca ☆ para marcarlo como favorito o su nombre para ver la ficha de rivalidad. La ficha incluye victorias, mejores rachas, récord clásico, trofeos y las últimas 20 series. El ranking de amigos se ordena por trofeos y desempata por récord clásico. La amistad y los favoritos están asociados a la identidad del jugador en el servidor.
+
+Solo los amigos aceptados ven tu disponibilidad. Toca Ocultarme para aparecer sin conexión. Con el juego abierto y visible, el menú consulta los retos cada 7 segundos. Caducan al minuto y no interrumpen partidas. La disponibilidad puede tardar unos segundos en cambiar. El servidor guarda identificadores derivados, código, perfil, último contacto y relaciones. Los favoritos son privados.
+
+## Colección y ligas
+
+En Tienda puedes ver los 20 personajes antes de gastar monedas. En Colección puedes equiparlos y desbloquear dos auras con 5 y 10 fragmentos. Los cambios son visuales y no afectan a la física.
+
+Abre un cofre diario, otro por cada serie ganada en Sky Battle y uno semanal tras la primera victoria de la semana UTC. El semanal incluye un personaje nuevo si aún te falta alguno. Cada serie ganada suma 50 trofeos, incluidas las victorias anteriores. Bronce, Plata, Oro, Diamante, Maestro y Leyenda comienzan en 0, 300, 600, 1000, 1500 y 2500 trofeos. En Ligas puedes elegir entre las arenas desbloqueadas.
+
+En Social → Progreso en la nube → Activar copia puedes generar un código privado para recuperar el perfil en otro dispositivo. Guárdalo fuera del navegador y espera a que se confirme el guardado. Cualquiera que tenga el código podrá acceder a tu perfil. El servidor guarda la copia cifrada. Recuperar sustituye el progreso local. Si dos dispositivos avanzan por separado, el juego avisa y permite guardar la segunda partida con otro código. Las copias no se fusionan.
+
 ## Clasificación
 
 Cada partida individual terminada en Cloudflare Pages se registra automáticamente, incluso si termina con cero puntos. En el menú, toca Social → Perfil para editar tu alias y bandera. Al conectar, los cambios también se reflejan en las clasificaciones anteriores de esta identidad sin alterar puntos ni fechas. Ranking → Mis partidas muestra tu historial por modo, de más reciente a más antiguo. Se consulta con la clave aleatoria de este navegador. Hoy, Semana e Histórico muestran las diez mejores marcas positivas por modo, una por jugador, en orden descendente. Sin conexión se guarda el envío en el navegador y se reintenta al recuperar la conexión o abrir de nuevo el juego. Borrar los datos del navegador elimina los envíos pendientes.
@@ -61,11 +67,13 @@ Perfil → Dispositivos muestra los últimos accesos y envíos con un identifica
 
 ## Desarrollo
 
+[Guía de despliegue en Cloudflare](cloudflare/README.md)
+
 Compila con `node cloudflare/pages.mjs` y sirve la salida con `python3 -m http.server 8000 --directory cloudflare/build/pages`. Para las pruebas ejecuta `cd backend && npm test`. La física del servidor y del navegador debe coincidir. Prepara cada nueva versión con `node release.mjs X.Y.Z` desde la raíz. En Ayuda se muestra la versión instalada y la hora local de compilación. Para renovar la caché abre [Buscar actualizaciones](https://sky-bounce.pages.dev/actualizar) sin borrar los datos del navegador.
 
 Fuente Jersey 10 distribuida con FONT-LICENSE.txt.
 
-## Sky Battle · versión 3.0
+## Sky Battle
 
 Elige tu nombre en Perfil y crea una sala en Sky Battle. Comparte el código de siete caracteres o usa uno de los dos enlaces de WhatsApp, uno para competir y otro para mirar. Para jugar se necesitan dos navegadores con identidades distintas. Los espectadores entran con Ver partida. Cuando ambos jugadores pulsan Listo empieza la cuenta atrás.
 
@@ -77,7 +85,7 @@ Cualquiera con el código puede ver los alias, los movimientos y los resultados 
 
 Las funciones en línea requieren conexión desde Cloudflare Pages. Para ejecutar las pruebas de las salas con SQLite en memoria usa `cd backend && node battle-test.mjs`.
 
-## Banda sonora · versión 3.1
+## Banda sonora
 
 Pulsa el altavoz para ajustar la música y los efectos, activar el modo silencioso o probar la vibración si el navegador la admite. El panel permite escuchar todas las melodías, incluso las de mundos todavía bloqueados. La música empieza después de la primera interacción. En una partida individual, abrir el panel detiene la acción hasta que vuelvas. En Sky Battle, el botón de silencio funciona sin detener el reloj.
 
