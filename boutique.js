@@ -203,10 +203,10 @@ function fitting(look){
   const k=keys[j],i=look[k],n=gear[k].length
   el.querySelector('b').textContent=gear[k][i]+(owns(k,i)?'':byLevel(k,i)?' 🔒':' · '+cost(k,i))
   el.querySelectorAll('button').forEach((b,a)=>b.onclick=()=>{
-   const scroll=$('fittings').scrollTop
+   const scroll=panel.querySelector('section').scrollTop
    look[k]=(i+(a?1:-1)+n)%n;fitting(look)
    demo.feature=k
-   $('fittings').scrollTop=scroll
+   panel.querySelector('section').scrollTop=scroll
   })
  })
  audition(look.music)

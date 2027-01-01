@@ -160,12 +160,14 @@ function modal(title,body,actions){
  $('heading').textContent=title
  panel.querySelector('section').innerHTML=body
  const foot=panel.querySelector('footer');foot.replaceChildren()
+ foot.classList.toggle('playMenu',actions.length===2&&actions[0][0]==='JUGAR'&&actions[1][0]==='MENÚ')
  actions.forEach(([label,fn],i)=>{
   let b=document.createElement('button');b.textContent=label
   if(!i)b.className='primary'
   b.onclick=()=>{panel.close();fn()};foot.append(b)
  })
  panel.showModal()
+ panel.querySelector('section').scrollTop=0
 }
 function home(){mode('menu');refresh()}
 const api='https://sky-bounce-ranking-kikomez.escosa-4242.chatgpt.site/scores'
@@ -188,7 +190,7 @@ const installId=(()=>{
   return localStorage.skyInstall
  }catch{return randomId().slice(0,32)}
 })()
-let alertTimer,deviceLabel=''
+let alertTimer
 function syncAlert(text){
  let el=$('syncAlert')
  if(!el){
@@ -212,7 +214,6 @@ async function inspectProfile(show=false){
   syncAlert('Nombre de tu perfil · '+alias)
   if($('alias')?.value===before)$('alias').value=alias
  }
- deviceLabel=data.devices.find(d=>d.current)?.label||''
  const others=data.devices.filter(d=>!d.current)
  const seen=get('skySeenDevices',[])
  if(!show&&others.some(d=>!seen.includes(d.label))){
@@ -333,13 +334,6 @@ function ranks(period='all'){
     const span=document.createElement('span');span.textContent=value;li.append(span)
    }
    if(!games)decorateRow(li,s)
-   else{
-    const meta=document.createElement('small')
-    const sent=new Date(s.published)
-    const label=s.device?(s.device===deviceLabel?'Aquí ':'Inst. ')+s.device.toUpperCase():''
-    meta.textContent=[!s.played?'Fecha de publicación · partida sin fecha':s.delayed?'Sincronizada '+sent.toLocaleString('es',{dateStyle:'short',timeStyle:'medium'}):'Jugada',label].filter(Boolean).join(' · ')
-    li.append(meta)
-   }
    rows.append(li)
   }
  }

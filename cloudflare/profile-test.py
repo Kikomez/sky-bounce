@@ -20,7 +20,7 @@ def serve(route):
             if body['alias']=='Luna':return route.fulfill(status=409,json={})
             names.append(body['alias'])
         if op=='profile':result={'name':names[-1],'devices':[{'current':1,'label':'abcdef','seen':1700000000000}]}
-        if 'period=games' in url.query:result={'rows':[{'played':1700000000000,'published':1700300000000,'device':'abcdef','points':130,'delayed':1}]}
+        if 'period=games' in url.query:result={'rows':[{'played':1700000000000,'published':1700300000000,'device':'abcdef','points':130,'delayed':1}]*12+[{'published':1700300000000,'points':9}]}
         if url.path.endswith('/scores') and 'period=games' not in url.query:result={'rows':[]}
         return route.fulfill(json=result)
     file=root/(url.path[1:] or 'index.html')
@@ -52,8 +52,33 @@ with sync_playwright() as pw:
     assert p.locator('#copyCode').count()==0
     p.keyboard.press('Escape')
     p.evaluate("ranks('games')")
-    p.get_by_text('Sincronizada',exact=False).wait_for()
-    assert 'ABCDEF' in p.inner_text('#rows')
+    p.wait_for_selector('#rows li')
+    assert p.locator('#rows li').count()==13
+    assert p.locator('#rows li > *').count()==39
+    assert 'ABCDEF' not in p.inner_text('#rows')
+    def layout():
+        return p.evaluate('''() => {
+          const panel=document.querySelector('#panel'), section=panel.querySelector('section')
+          const buttons=Array.from(panel.querySelectorAll('footer button'))
+          const positions=()=>buttons.map(b=>b.getBoundingClientRect().top)
+          const initial=positions()
+          section.scrollTop=section.scrollHeight
+          return buttons.every((b,i)=>{
+            const r=b.getBoundingClientRect()
+            return r.top===initial[i]&&r.top>=0&&r.bottom<=innerHeight-8&&r.left>=0&&r.right<=innerWidth
+          }) && panel.scrollHeight<=panel.clientHeight+1 && section.scrollTop>0 &&
+          !Array.from(section.querySelectorAll('*')).some(el=>el.scrollHeight>el.clientHeight+1&&['auto','scroll'].includes(getComputedStyle(el).overflowY))
+        }''')
+    for w,h in [(390,667),(320,480),(430,830),(844,390),(1024,600)]:
+        p.set_viewport_size({'width':w,'height':h})
+        p.evaluate("ranks('games')")
+        p.wait_for_selector('#rows li')
+        assert layout(),('ranking',w,h)
+        p.evaluate("document.getElementById('help').click()")
+        assert layout(),('help',w,h)
+        p.evaluate("results({points:130,hits:0,tick:3600,maxCombo:1,perfects:0,coins:5,prizes:Array(90).fill('Premio')})")
+        assert layout(),('summary',w,h)
+    print('Single scroll area and fixed buttons OK in five viewports')
     assert not errors,errors[:2]
     print('Profile OK: conflict, availability, rename, devices, backup and delayed scores')
     browser.close()
