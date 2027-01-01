@@ -88,6 +88,16 @@ with sync_playwright() as pw:
         assert p.inner_text('#nextGoal')=='Supera a Luna · 157 pts'
         p.wait_for_function("document.getElementById('moreEnd').open")
         assert layout(),('summary',w,h)
+    p.evaluate('''()=>{
+      $('published').dataset.key='leader'
+      showStanding('leader',{points:442,pos:1},{place:1,target:null},328)
+    }''')
+    assert p.inner_text('#standing')=='★ Mantienes el liderazgo mundial'
+    assert p.inner_text('#recordEnd')=='Récord 442 · A 115 pts de superarlo'
+    assert p.evaluate('''()=>{
+      const play=(points,perfects)=>roundHighlight({mode:3,hits:10,points,perfects})
+      return [play(100,2),play(100,3),play(100,2),play(125,2),play(120,2)]
+    }''')==['','Mejor precisión de hoy · 30%','','+25 % sobre tu media de 3 partidas','Tu segunda mejor marca semanal']
     print('Single scroll area and fixed buttons OK in five viewports')
     assert not errors,errors[:2]
     print('Profile OK: conflict, availability, rename, devices, backup and delayed scores')

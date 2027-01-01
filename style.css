@@ -351,3 +351,14 @@ header button{height:var(--control);font-size:min(6vw,4dvh,29px)}
  .summary.champion .award svg{height:7dvh}
  .summary.champion .newPoints{font-size:8dvh}
 }
+
+#panel.summary::backdrop{background:#050124cc;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.summary #heading:focus,#moreEnd summary:focus{outline:none}
+#moreEnd summary{border-radius:8px;-webkit-tap-highlight-color:transparent}
+#moreEnd summary:focus-visible{box-shadow:inset 0 0 0 2px #a592ff;color:white;background:#38267a}
+#highlightEnd:not(:empty){font-size:.84em;color:#ffe77e;margin:.14em 0}
+.summary footer .primary svg{fill:none;width:1em;height:1em}
+@media(max-height:550px){
+ #panel.summary #moreEnd summary{padding:.32em}
+ .summary #standing:not(:empty){margin-top:.2em}
+}

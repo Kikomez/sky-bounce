@@ -147,11 +147,11 @@ function mode(s){
   $('best').classList.remove('surpassed')
   $('hud').querySelectorAll('.confetti,.recordBanner').forEach(bit=>bit.remove())
  }
- $('progress').hidden=s!=='menu';$('score').hidden=s==='menu'
+ $('progress').hidden=s!=='menu';$('score').hidden=s==='menu'||s==='end'
  $('dock').hidden=s!=='menu'
  if(s!=='menu')$('hub').hidden=true
  soundtrack.track(s==='menu'||s==='battle'?0:s==='play'?playSong():-1)
- $('menu').hidden=s!=='menu';$('hud').hidden=s==='menu'
+ $('menu').hidden=s!=='menu';$('hud').hidden=s==='menu'||s==='end'
  $('pause').hidden=s!=='play';$('help').hidden=s!=='menu';$('best').disabled=s!=='menu'
 }
 function modal(title,body,actions){
@@ -458,7 +458,7 @@ async function flush(){
     const {best,comparison,alias:stored}=await requestScore({...item.payload,queued:!!recovered},'all',item.mode)
     if(recovered)restored++
     if(stored&&alias===item.payload.alias&&stored!==alias){useName(stored);syncAlert('Nombre actualizado · '+stored)}
-    showStanding(key,best,comparison,item.payload.points)
+    showStanding(key,best,comparison,item.payload.points,item.mode)
    }catch(error){
     if(error.message!=='400'){
      item.recovered=true
@@ -551,14 +551,71 @@ function summaryCard(r){
  const columns=[[r.hits,'Rebotes'],[percent+'%','Precisión'],[r.maxCombo,'Racha'],[time,'Tiempo']]
  return '<article class="roundStats">'+columns.map(([value,key])=>'<span><strong>'+value+'</strong>'+key+'</span>').join('')+'</article>'
 }
-function showStanding(key,best,comparison,points){
+// Keep a rolling baseline apart from the five best scores. UTC matches the boards.
+function formKey(mode){return 'skyForm.'+playerKey.slice(0,16)+'.'+mode}
+function roundHighlight(r){
+ const key=formKey(r.mode),form=get(key,{}),day=dayOf(),week=Math.floor((day+3)/7)
+ const recent=Array.isArray(form.recent)?form.recent:[]
+ const mean=recent.reduce((a,b)=>a+b,0)/recent.length
+ const accuracy=r.hits?Math.round(100*r.perfects/r.hits):null
+ const top=form.week===week?form.top:[]
+ const prior=form.day===day?form.accuracy:null
+ let text=''
+ if(accuracy!=null&&prior!=null&&accuracy>prior)text='Mejor precisión de hoy · '+accuracy+'%'
+ else if(top.length>=2&&r.points>0&&r.points>=(top[1]||0)&&r.points<top[0])text='Tu segunda mejor marca semanal'
+ else if(recent.length>=3&&mean>0&&Math.round(100*r.points/mean)>100)
+  text='+'+(Math.round(100*r.points/mean)-100)+' % sobre tu media de '+recent.length+' partidas'
+ form.recent=[...recent,r.points].slice(-10)
+ form.top=[...top,r.points].sort((a,b)=>b-a).slice(0,2)
+ form.accuracy=accuracy==null?prior:Math.max(prior??0,accuracy)
+ form.day=day;form.week=week
+ put(key,form)
+ return text
+}
+function leadingDays(mode,leading){
+ const key=formKey(mode),form=get(key,{}),today=dayOf()
+ if(!leading)form.days=0
+ else if(!form.days||form.seen!==today)form.days=form.seen===today-1?(form.days||0)+1:1
+ form.seen=today
+ put(key,form)
+ return form.days
+}
+function animateExperience(points){
+ const bar=panel.querySelector('.pilotResult progress'),label=panel.querySelector('.xpLabel')
+ const total=profile.xp,from=total-points
+ if(reducedMotion.matches||!points||from<0)return
+ let last=Math.floor(from/100)
+ const start=performance.now(),duration=Math.min(1900,520+points*2.5)
+ function frame(t){
+  if(!bar.isConnected||!panel.open)return
+  const f=Math.max(0,Math.min(1,(t-start)/duration))
+  const value=from+Math.floor(f*points),level=Math.floor(value/100)
+  bar.value=value%100
+  label.firstChild.data='Nivel '+(level+1)
+  label.lastElementChild.textContent=bar.value+' / 100 XP'
+  if(last!==level&&label.animate){
+   label.animate([{color:'#ffda56',transform:'scale(1.06)'},{color:'#fff',transform:'scale(1)'}],{duration:270})
+   last=level
+  }
+  if(f<1)requestAnimationFrame(frame)
+ }
+ frame(start)
+}
+function showStanding(key,best,comparison,points,mode=selected){
  const status=$('published')
  if(status?.dataset.key!==key)return
  status.textContent='✓ Guardada · '+points+' pts'
  if(!comparison||!points)return
  const {place,target,opponent}=comparison
  const actual=best.points===points
- $('standing').textContent=(actual?'Histórico · #':'Esta partida quedaría #')+place+(actual?'':' · Récord #'+best.pos)
+ const days=leadingDays(mode,best.pos===1)
+ $('standing').textContent=place===1?'★ '+(actual?'Lideras el ranking mundial':'Mantienes el liderazgo mundial'):
+  actual?'Histórico · #'+place:'Esta partida quedaría #'+place+' · Récord #'+best.pos
+ if(days>1&&!$('highlightEnd').textContent)$('highlightEnd').textContent=days+' días seguidos jugando como líder'
+ if(best.points>points&&best.points<100000){
+  $('recordEnd').textContent='Récord '+best.points+' · A '+(best.points-points+1)+' pts de superarlo'
+  $('nextGoal').textContent='Supera tu récord · '+(best.points+1)+' pts'
+ }
  if(target!=null)$('nextGoal').textContent='Supera a '+opponent+' · '+(target+1)+' pts'
 }
 function resultHero(id){
@@ -590,7 +647,7 @@ function results(r){
  const record=r.record?(r.previous?'Anterior '+r.previous+' · +'+(r.points-r.previous)+' pts':'Primera marca personal'):
   (r.previous===r.points&&r.points?'Récord igualado':'Récord personal')+' · '+(r.previous||0)+' pts'
  const goal=Math.min(100000,Math.max(5,r.points+Math.ceil(r.points*.05)))
- const score='<div class="newPoints" aria-label="'+r.points+' puntos"><span id="totalEnd">'+r.points+'</span> <small>PTS</small></div><div class="recordEnd">'+record+'</div>'
+ const score='<div class="newPoints" aria-label="'+r.points+' puntos"><span id="totalEnd">'+r.points+'</span> <small>PTS</small></div><div class="recordEnd" id="recordEnd">'+record+'</div>'
  const duel=(r.record&&r.dueling?title+' · ':'')+(r.cpu?'CPU '+r.cpu.name+' · '+target+' pts':'')
  const details='<details id="moreEnd"><summary>VER DETALLES</summary>'+
   '<div id="nextGoal">Próximo reto · '+goal+' pts</div>'+r.perfects+(r.perfects===1?' perfecto':' perfectos')+
@@ -599,8 +656,14 @@ function results(r){
   (r.hits?progressCard(id,r.evolved):'')+r.prizes.join(' · ')+share+'</details>'
  const rewards='<div class="rewardsEnd"><span><i class="goldPixel" role="img" aria-label="Monedas"></i> +'+r.coins+'</span><span>✦ +'+r.points+' XP</span></div>'
  modal(r.record?'¡NUEVO RÉCORD!':title,score+duel+summaryCard(r)+rewards+resultHero(id)+
-  (r.evolved?'¡EVOLUCIÓN!':'')+'<div id="standing"></div><small id="published" role="status"></small>'+details,actions)
+  (r.evolved?'¡EVOLUCIÓN!':'')+'<div id="standing"></div><div id="highlightEnd"></div><small id="published" role="status"></small>'+details,actions)
  panel.classList.add('summary');panel.scrollTop=0
+ $('heading').tabIndex=-1
+ $('heading').focus({preventScroll:true})
+ $('heading').removeAttribute('tabindex')
+ $('highlightEnd').textContent=r.highlight||''
+ panel.querySelector('footer .primary').insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 10a8 8 0 1 1 1 7M4 3v7h7"/></svg>')
+ animateExperience(r.points)
  const canvas=$('portraitEnd')
  const draw=()=>sprite(canvas.getContext('2d'),80,80,96,false,id)
  if(id>=4&&!heroAtlas.naturalWidth)heroAtlas.addEventListener('load',draw,{once:true})
@@ -638,6 +701,7 @@ function end(){
   if(level()>previous)r.prizes.push('Nivel '+level())
   save()
  }
+ r.highlight=roundHighlight(r)
  results(r)
  publishRun(r)
 }
